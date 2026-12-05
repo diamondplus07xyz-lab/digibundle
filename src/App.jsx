@@ -1819,7 +1819,14 @@ export default function App() {
       <FeaturesSection />
 
       {/* 9. Footer with Uploaded Logo */}
-      <Footer config={config} onOpenPolicy={(p) => setActivePolicy(p)} />
+      <Footer
+        config={config}
+        onOpenPolicy={(p) => setActivePolicy(p)}
+        onOpenCategory={(catId) => {
+          setActiveCategory(catId);
+          setCurrentPage(1);
+        }}
+      />
 
       {/* Floating Widgets */}
       <FloatingWhatsApp whatsappNumber={config.whatsappNumber} />
