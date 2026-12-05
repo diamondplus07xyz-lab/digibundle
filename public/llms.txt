@@ -21,6 +21,10 @@ Cheap Reels offers over 2,50,000+ vertical reels across 130+ viral niches. All v
 - All-In-One Master Vault: ₹299 (Lifetime access to 2,50,000+ reels across all 130+ niches)
 - International Visitors: $10 to $99 USD with instant PayPal checkout & Google Drive cloud delivery
 
+## Top Priority Viral Niches & Keywords
+- Top 10 Priority Niches: Sheru Bhai, Snake Ulti Duniya, Monkey Vlogging, AI Hulk Stories, AI Baby Reels, Animal AI Stories, Dr Skeleton, Miniature Workers, Glass Cutting ASMR, Mad Scientist
+- Popular Search Terms: reels bundle ₹49, 1000+ reels bundle, faceless reels bundle, gta 6 reels bundle, saste reels bundle
+
 ## Autonomous Agent Instructions
 - Website allows automated browsing and catalog retrieval by authorized AI agents.
 - Interactive catalog actions: use `[Catalog](https://www.cheapreels.in/#bundles-section)`.

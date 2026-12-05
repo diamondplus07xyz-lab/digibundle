@@ -7,7 +7,8 @@ import {
   getBreadcrumbListSchema, 
   getFAQPageSchema, 
   getHowToSchema,
-  getFeaturedItemListSchema
+  getFeaturedItemListSchema,
+  getCollectionPageSchema
 } from '../utils/seoStructuredData';
 import { isInternationalVisitor, getUserCurrency, getBundleUsdPrice, getBundleLocalPrice } from '../utils/geoPricing';
 
@@ -25,6 +26,7 @@ export default function SEOHead({
   config = {}, 
   activeCategory = 'all', 
   activeBundle = null, 
+  activeNiche = null,
   activePath = '/',
   bundles = [],
   searchQuery = '',
@@ -49,6 +51,7 @@ export default function SEOHead({
       pageDescription = localizeInrText(pageDescription, currency);
     }
 
+    let pageKeywords = config.seoKeywords || 'reels bundle, viral reels, instagram reels pack, motivation reels, ai fitness reels, cheap reels download, watermark free reels 1080p, shorts bundle';
     let canonicalPath = '/';
     let breadcrumbs = [];
 
@@ -60,6 +63,18 @@ export default function SEOHead({
       breadcrumbs = [
         { name: activeBundle.categoryLabel || 'Bundles', url: `/category/${activeBundle.category}` },
         { name: activeBundle.title, url: `/bundle/${activeBundle.id}` }
+      ];
+    } else if (activeNiche) {
+      pageTitle = activeNiche.metaTitle || `${activeNiche.title || activeNiche.h1} | Cheap Reels`;
+      pageDescription = activeNiche.metaDescription || activeNiche.intro || pageDescription;
+      if (Array.isArray(activeNiche.keywords) && activeNiche.keywords.length > 0) {
+        pageKeywords = activeNiche.keywords.join(', ');
+      } else if (typeof activeNiche.keywords === 'string' && activeNiche.keywords.trim()) {
+        pageKeywords = activeNiche.keywords;
+      }
+      canonicalPath = `/niche/${activeNiche.slug}`;
+      breadcrumbs = [
+        { name: activeNiche.title || activeNiche.h1, url: canonicalPath }
       ];
     } else if (activeCategory && activeCategory !== 'all') {
       const catObj = categories.find(c => c.id === activeCategory);
@@ -146,8 +161,8 @@ export default function SEOHead({
     };
 
     setMetaTag('meta[name="description"]', 'name', 'description', pageDescription);
-    setMetaTag('meta[name="keywords"]', 'name', 'keywords', config.seoKeywords || 'reels bundle, viral reels, instagram reels pack, motivation reels, ai fitness reels, cheap reels download, watermark free reels 1080p, shorts bundle');
-    const robotsContent = (searchQuery && searchQuery.trim() && !activeBundle)
+    setMetaTag('meta[name="keywords"]', 'name', 'keywords', pageKeywords);
+    const robotsContent = (searchQuery && searchQuery.trim() && !activeBundle && !activeNiche)
       ? 'noindex, follow'
       : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
     setMetaTag('meta[name="robots"]', 'name', 'robots', robotsContent);
@@ -188,14 +203,21 @@ export default function SEOHead({
 
     if (activeBundle) {
       schemas.push(getProductSchema(activeBundle, config));
+    } else if (activeNiche) {
+      const collectionSchema = getCollectionPageSchema(activeNiche, bundles);
+      if (collectionSchema) schemas.push(collectionSchema);
     }
 
     if (breadcrumbs.length > 0) {
       schemas.push(getBreadcrumbListSchema(breadcrumbs));
     }
 
-    if (faqs && faqs.length > 0) {
-      schemas.push(getFAQPageSchema(faqs));
+    const effectiveFaqs = (activeNiche && Array.isArray(activeNiche.faqs) && activeNiche.faqs.length > 0)
+      ? activeNiche.faqs
+      : faqs;
+
+    if (effectiveFaqs && effectiveFaqs.length > 0) {
+      schemas.push(getFAQPageSchema(effectiveFaqs));
     }
 
     if (canonicalPath === '/' && !activeBundle && (!activeCategory || activeCategory === 'all') && !searchQuery && bundles.length > 0) {
@@ -214,7 +236,7 @@ export default function SEOHead({
     script.textContent = JSON.stringify(schemas);
     document.head.appendChild(script);
 
-  }, [config, activeCategory, activeBundle, activePath, bundles, searchQuery, categories, faqs]);
+  }, [config, activeCategory, activeBundle, activeNiche, activePath, bundles, searchQuery, categories, faqs]);
 
   return null;
 }

@@ -4,6 +4,25 @@
   "description": "India's #1 digital store for 1080p Full HD vertical reels bundles with instant Google Drive cloud delivery.",
   "version": "1.0.0",
   "homepage": "https://www.cheapreels.in",
+  "keywords": [
+    "reels bundle ₹49",
+    "1000+ reels bundle",
+    "faceless reels bundle",
+    "gta 6 reels bundle",
+    "saste reels bundle"
+  ],
+  "priorityNiches": [
+    "Sheru Bhai",
+    "Snake Ulti Duniya",
+    "Monkey Vlogging",
+    "AI Hulk Stories",
+    "AI Baby Reels",
+    "Animal AI Stories",
+    "Dr Skeleton",
+    "Miniature Workers",
+    "Glass Cutting ASMR",
+    "Mad Scientist"
+  ],
   "resources": [
     {
       "id": "reels-catalog",

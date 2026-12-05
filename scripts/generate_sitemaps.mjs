@@ -10,6 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 import { initialBundles, categories } from '../src/data/bundles.js';
+import { NICHE_LANDING_PAGES } from '../src/data/nicheLandingPages.js';
 
 const PRIMARY_DOMAIN = 'https://www.cheapreels.in';
 const TODAY = new Date().toISOString().split('T')[0];
@@ -135,10 +136,21 @@ function generateContentSitemap() {
     xml += `    <priority>0.8</priority>\n`;
     xml += `  </url>\n`;
   }
+  const nichePages = Array.isArray(NICHE_LANDING_PAGES) ? NICHE_LANDING_PAGES : [];
+  for (const niche of nichePages) {
+    if (!niche?.slug) continue;
+    const loc = `${PRIMARY_DOMAIN}/niche/${niche.slug}`;
+    xml += `  <url>\n`;
+    xml += `    <loc>${escapeXml(loc)}</loc>\n`;
+    xml += `    <lastmod>${TODAY}</lastmod>\n`;
+    xml += `    <changefreq>weekly</changefreq>\n`;
+    xml += `    <priority>0.9</priority>\n`;
+    xml += `  </url>\n`;
+  }
   xml += `</urlset>\n`;
 
   fs.writeFileSync(path.join(PUBLIC_DIR, 'sitemap-content.xml'), xml, 'utf8');
-  console.log(`[OK] Generated sitemap-content.xml (${contentGuides.length} Educational Guides)`);
+  console.log(`[OK] Generated sitemap-content.xml (${contentGuides.length} Educational Guides, ${nichePages.length} Niche Landing Pages)`);
 }
 
 // 5. Generate Root sitemap.xml (Sitemap Index)

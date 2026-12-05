@@ -254,3 +254,37 @@ export function getFeaturedItemListSchema(bundles = []) {
     })
   };
 }
+
+export function getCollectionPageSchema(niche, bundles = []) {
+  if (!niche || !niche.slug) return null;
+  const url = `${PRIMARY_DOMAIN}/niche/${niche.slug}`;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${url}#collection`,
+    'name': niche.metaTitle || niche.h1 || niche.title,
+    'headline': niche.h1 || niche.title,
+    'description': niche.metaDescription || niche.intro,
+    'url': url,
+    'keywords': Array.isArray(niche.keywords) ? niche.keywords.join(', ') : (niche.keywords || ''),
+    'isPartOf': {
+      '@id': `${PRIMARY_DOMAIN}/#website`
+    },
+    'about': {
+      '@type': 'Thing',
+      'name': niche.title || niche.h1
+    },
+    ...(Array.isArray(bundles) && bundles.length > 0 ? {
+      'mainEntity': {
+        '@type': 'ItemList',
+        'numberOfItems': bundles.length,
+        'itemListElement': bundles.slice(0, 10).map((b, idx) => ({
+          '@type': 'ListItem',
+          'position': idx + 1,
+          'url': `${PRIMARY_DOMAIN}/bundle/${b.id}`,
+          'name': b.title
+        }))
+      }
+    } : {})
+  };
+}

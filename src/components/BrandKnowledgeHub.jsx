@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { 
   Sparkles, CheckCircle2, ShieldCheck, Zap, HelpCircle, 
-  BookOpen, Video, Award, ChevronDown, ChevronUp, ExternalLink 
+  BookOpen, Video, Award, ChevronDown, ChevronUp, ExternalLink,
+  Flame, ArrowUpRight, Compass
 } from 'lucide-react';
 import { isInternationalVisitor, getUserCurrency } from '../utils/geoPricing';
 import { t } from '../utils/i18n';
+import { NICHE_LANDING_PAGES } from '../data/nicheLandingPages';
 
 export default function BrandKnowledgeHub({ config = {}, onSelectCategory, onSelectBundleId }) {
   const [activeAccordion, setActiveAccordion] = useState(null);
@@ -14,6 +16,21 @@ export default function BrandKnowledgeHub({ config = {}, onSelectCategory, onSel
   const rawWa = (config.whatsappNumber || '7017324978').replace(/\D/g, '');
   const waDisplay = isIntl ? 'WhatsApp Support' : `+91 ${rawWa.slice(-10) || '7017324978'}`;
   const waLink = `https://wa.me/91${rawWa.slice(-10) || '7017324978'}`;
+
+  const topViralNiches = NICHE_LANDING_PAGES.slice(0, 10);
+  const topicClusterLinks = NICHE_LANDING_PAGES.slice(10);
+
+  const handleNicheClick = (e, slug) => {
+    e.preventDefault();
+    window.history.pushState({}, '', `/niche/${slug}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    const bundlesEl = document.getElementById('bundles-section');
+    if (bundlesEl) {
+      bundlesEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const getNicheLabel = (n) => n.shortTitle || n.label || n.name || n.title || n.h1 || n.slug;
 
   const aeoAnswers = [
     {
@@ -191,6 +208,63 @@ export default function BrandKnowledgeHub({ config = {}, onSelectCategory, onSel
               </a>
             ))}
           </div>
+        </div>
+
+        {/* Top 10 Viral AI & Reels Niches + Explore All Trending Reels Bundles & Topics */}
+        <div className="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-5 sm:p-6 mb-10 space-y-6">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+                <Flame className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Top 10 Viral AI &amp; Reels Niches</span>
+              </h3>
+              <span className="text-[11px] font-bold text-amber-300/90 bg-amber-400/10 border border-amber-400/25 px-2.5 py-0.5 rounded-full">
+                Trending 2026
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+              {topViralNiches.map((n, index) => (
+                <a
+                  key={n.slug}
+                  href={`/niche/${n.slug}`}
+                  onClick={(e) => handleNicheClick(e, n.slug)}
+                  className="group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-900/75 border border-slate-700/80 hover:border-amber-400/60 hover:bg-slate-900 text-slate-200 hover:text-white transition"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[10px] font-black text-amber-400/90 bg-amber-400/10 border border-amber-400/20 w-5 h-5 rounded-md flex items-center justify-center shrink-0">
+                      {index + 1}
+                    </span>
+                    <span className="text-xs font-bold truncate">
+                      {getNicheLabel(n)}
+                    </span>
+                  </div>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-amber-400 shrink-0 transition" />
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {topicClusterLinks.length > 0 && (
+            <div className="pt-5 border-t border-slate-700/60">
+              <h3 className="text-sm sm:text-base font-black text-white flex items-center gap-2 mb-3">
+                <Compass className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Explore All Trending Reels Bundles &amp; Topics</span>
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {topicClusterLinks.map((n) => (
+                  <a
+                    key={n.slug}
+                    href={`/niche/${n.slug}`}
+                    onClick={(e) => handleNicheClick(e, n.slug)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900/70 border border-slate-700 text-slate-200 hover:border-emerald-400/50 hover:text-white transition"
+                  >
+                    <span>{getNicheLabel(n)}</span>
+                    <ArrowUpRight className="w-3 h-3 text-slate-400" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Comparison Table: CheapReels vs DIY Editing vs Freelance Editor */}

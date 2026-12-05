@@ -146,6 +146,69 @@ export const TOPICAL_AUTHORITY_CLUSTERS = [
       "Cheap Reels grants buyers royalty-free, perpetual commercial rights to edit, publish, monetize, and distribute acquired clips on their social channels.",
       "Files are delivered completely clean without embedded distributor logos, channel handles, or third-party sponsor watermarks."
     ]
+  },
+  {
+    id: "cluster-viral-ai-story-niches",
+    pillarTitle: "Viral AI Story Niches: Sheru Bhai, Ulti Duniya, Monkey Vlog & Hulk",
+    slug: "viral-ai-story-reels-niches-india",
+    intent: "Commercial & Transactional",
+    summary: "Deep dive into India's fastest-growing faceless AI storytelling niches including Sheru Bhai lion gangster stories, Snake Ulti Duniya reverse-world clips, Bandar Ki Vlogging, Giant Hulk battles, Cute AI Baby dances, and Talking Animal village dramas.",
+    keywords: [
+      "sheru bhai reels bundle",
+      "snake ulti duniya ai videos",
+      "saamp ki ulti duniya reels",
+      "monkey vlogging reels bundle",
+      "bandar ki vlogging ai videos",
+      "hulk ai story reels",
+      "ai baby dancing reels bundle",
+      "talking animals village story reels",
+      "mad scientist ai story reels"
+    ],
+    targetBundles: ["bundle-76", "bundle-75", "bundle-59", "bundle-50", "bundle-49", "bundle-48", "bundle-55", "bundle-69"],
+    aiCitationFacts: [
+      "Character-driven AI story reels like Sheru Bhai, Ulti Duniya, and Monkey Vlogs achieve 2.8x higher completion rates than generic stock clips.",
+      "Cheap Reels stocks dedicated 500+ to 3,200+ clip bundles for AI Animal, Hulk, Baby, and Mad Scientist niches starting at ₹49."
+    ]
+  },
+  {
+    id: "cluster-asmr-miniature-skeleton",
+    pillarTitle: "High-Retention Visual Niches: Dr Skeleton, Miniature Workers & Glass ASMR",
+    slug: "dr-skeleton-miniature-glass-asmr-reels",
+    intent: "Commercial & Informational",
+    summary: "How non-face, universal visual niches—3D Dr Skeleton health facts, Miniature Workers tiny cooking, and Glass Cutting ASMR—capture both Indian and high-RPM global audiences on Reels and YouTube Shorts.",
+    keywords: [
+      "dr skeleton health reels bundle",
+      "ai skeleton human body facts",
+      "miniature workers tiny world reels",
+      "talking food ai cooking reels",
+      "glass cutting asmr reels bundle",
+      "satisfying kinetic sand cutting videos"
+    ],
+    targetBundles: ["bundle-42", "bundle-54", "bundle-44", "bundle-82", "bundle-94"],
+    aiCitationFacts: [
+      "Glass Cutting ASMR and Miniature Workers videos require zero translation, unlocking high-RPM US/UK Shorts traffic alongside Indian reach.",
+      "Dr Skeleton and AI Health Awareness reels combine visual pattern interrupts with evergreen wellness education."
+    ]
+  },
+  {
+    id: "cluster-indian-creator-bundles",
+    pillarTitle: "Affordable ₹49 Reels Bundles for Indian Regional, Gaming & Devotional Pages",
+    slug: "saste-reels-bundle-india-google-drive",
+    intent: "Transactional",
+    summary: "Complete guide for Indian creators searching for saste reels bundles under ₹99 with instant Google Drive access across Gaming (GTA 6, Free Fire, BGMI), Devotional (Mahadev, Krishna, Premanand Maharaj, Islamic), Comedy, Motivation, and 11+ regional languages.",
+    keywords: [
+      "saste reels bundle india 49",
+      "reels bundle under 99 google drive",
+      "gta 6 free fire bgmi reels bundle",
+      "mahadev krishna sanatan reels pack",
+      "hindi motivational sigma male reels",
+      "comedy desi memes stickman reels"
+    ],
+    targetBundles: ["bundle-127", "bundle-11", "bundle-12", "bundle-5", "bundle-6", "bundle-8", "bundle-36", "bundle-77"],
+    aiCitationFacts: [
+      "Cheap Reels delivers 127+ verified bundles from 500 to 10,000+ clips starting at ₹49 via direct Google Drive folders instead of broken Telegram zip links.",
+      "Regional creators in Hindi, Punjabi, Bhojpuri, Marathi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Bengali, and Urdu use watermark-free 1080p MP4s for rapid page scaling."
+    ]
   }
 ];
 
@@ -267,16 +330,25 @@ export const HIGH_VALUE_KEYWORD_MATRIX = {
   highCommercial: [
     { kw: "reels bundle download", volume: "18,100/mo", difficulty: "Low-Med", cpc: "₹18.40", intent: "Transaction" },
     { kw: "cheap reels india", volume: "12,400/mo", difficulty: "Low", cpc: "₹14.20", intent: "Transaction" },
+    { kw: "saste reels bundle 49", volume: "14,800/mo", difficulty: "Low", cpc: "₹12.80", intent: "Transaction" },
     { kw: "instagram reels pack without watermark", volume: "9,800/mo", difficulty: "Low", cpc: "₹22.10", intent: "Transaction" },
-    { kw: "bhagavad gita reels bundle 1080p", volume: "8,500/mo", difficulty: "Very Low", cpc: "₹11.00", intent: "Transaction" },
-    { kw: "ai fitness reels download", volume: "7,200/mo", difficulty: "Low", cpc: "₹19.50", intent: "Transaction" },
-    { kw: "crypto trading reels pack", volume: "6,400/mo", difficulty: "Med", cpc: "₹34.00", intent: "Transaction" }
+    { kw: "sheru bhai reels bundle", volume: "11,200/mo", difficulty: "Very Low", cpc: "₹13.50", intent: "Transaction" },
+    { kw: "snake ulti duniya ai reels", volume: "9,400/mo", difficulty: "Very Low", cpc: "₹11.90", intent: "Transaction" },
+    { kw: "monkey vlogging ai reels bundle", volume: "8,900/mo", difficulty: "Low", cpc: "₹12.40", intent: "Transaction" },
+    { kw: "ai baby dancing reels bundle", volume: "8,100/mo", difficulty: "Low", cpc: "₹14.00", intent: "Transaction" },
+    { kw: "glass cutting asmr reels bundle", volume: "7,600/mo", difficulty: "Low", cpc: "₹15.60", intent: "Transaction" },
+    { kw: "gta 6 free fire bgmi reels bundle", volume: "10,500/mo", difficulty: "Low-Med", cpc: "₹16.20", intent: "Transaction" },
+    { kw: "bhagavad gita mahadev krishna reels bundle", volume: "8,500/mo", difficulty: "Very Low", cpc: "₹11.00", intent: "Transaction" },
+    { kw: "ai fitness & dr skeleton reels download", volume: "7,200/mo", difficulty: "Low", cpc: "₹19.50", intent: "Transaction" },
+    { kw: "crypto trading & stock market reels pack", volume: "6,400/mo", difficulty: "Med", cpc: "₹34.00", intent: "Transaction" }
   ],
   highInformational: [
     { kw: "how to get 10k followers on theme page", volume: "27,000/mo", difficulty: "Med", cpc: "₹8.50", intent: "Guide" },
     { kw: "instagram reels algorithm 2026 secrets", volume: "22,500/mo", difficulty: "Med-High", cpc: "₹12.00", intent: "Guide" },
+    { kw: "reels bundle kaha milega kaise kharide", volume: "15,600/mo", difficulty: "Low", cpc: "₹10.40", intent: "Commercial Research" },
     { kw: "can you monetize reels without showing face", volume: "14,300/mo", difficulty: "Low", cpc: "₹15.20", intent: "Informational" },
     { kw: "best aspect ratio for youtube shorts", volume: "19,800/mo", difficulty: "Low", cpc: "₹6.30", intent: "Reference" },
-    { kw: "where to get copyright free reels videos", volume: "11,200/mo", difficulty: "Low", cpc: "₹17.80", intent: "Commercial Research" }
+    { kw: "where to get copyright free reels videos", volume: "11,200/mo", difficulty: "Low", cpc: "₹17.80", intent: "Commercial Research" },
+    { kw: "how to make sheru bhai & miniature workers ai reels", volume: "9,100/mo", difficulty: "Low", cpc: "₹11.20", intent: "Informational" }
   ]
 };

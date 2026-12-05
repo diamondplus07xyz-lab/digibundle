@@ -30,6 +30,7 @@ const MaintenanceScreen = lazy(() => import('./components/MaintenanceScreen'));
 
 import { initialBundles, categories } from './data/bundles';
 import { initialConfig } from './data/config';
+import { NICHE_LANDING_PAGES } from './data/nicheLandingPages';
 import { Flame, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
 import { fetchCloudStoreData, pushCloudStoreData } from './utils/cloudSync';
 import { realtimeSync } from './utils/realtimeSync';
@@ -550,9 +551,24 @@ export default function App() {
     }
   }, [config?.googleSearchConsoleTag, config?.bingVerificationTag]);
 
-  // Filter & Search states (with initial /category/<id> & /bundle/<id> URL path support)
+  // Filter & Search states (with initial /niche/<slug>, /category/<id> & /bundle/<id> URL path support)
+  const findNicheByPath = (pathname = '') => {
+    const match = String(pathname).match(/^\/niche\/([^/]+)\/?$/i);
+    if (!match) return null;
+    const slug = decodeURIComponent(match[1]).toLowerCase();
+    return (NICHE_LANDING_PAGES || []).find(n => String(n.slug || '').toLowerCase() === slug) || null;
+  };
+
+  const [activeNiche, setActiveNiche] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return findNicheByPath(window.location.pathname);
+    }
+    return null;
+  });
   const [activeCategory, setActiveCategory] = useState(() => {
     if (typeof window !== 'undefined') {
+      const initialNiche = findNicheByPath(window.location.pathname);
+      if (initialNiche) return initialNiche.categoryFilter || 'all';
       const catMatch = window.location.pathname.match(/^\/category\/([^/]+)\/?$/i);
       if (catMatch) {
         const catId = decodeURIComponent(catMatch[1]);
@@ -579,7 +595,10 @@ export default function App() {
   });
   const [searchQuery, setSearchQuery] = useState(() => {
     if (typeof window !== 'undefined') {
-      return new URLSearchParams(window.location.search).get('search') || '';
+      const urlSearch = new URLSearchParams(window.location.search).get('search');
+      if (urlSearch) return urlSearch;
+      const initialNiche = findNicheByPath(window.location.pathname);
+      if (initialNiche?.searchFilter) return initialNiche.searchFilter;
     }
     return '';
   });
@@ -1007,6 +1026,18 @@ export default function App() {
         }, 120);
       };
 
+      const nicheMatch = findNicheByPath(rawPath);
+      if (nicheMatch) {
+        setActiveNiche(nicheMatch);
+        setActiveCategory(nicheMatch.categoryFilter || 'all');
+        setSearchQuery(nicheMatch.searchFilter || '');
+        setPreviewBundle(null);
+        setCurrentPage(1);
+        scrollToSection('bundles-section');
+        return;
+      }
+      setActiveNiche(null);
+
       const catMatch = rawPath.match(/^\/category\/([^/]+)\/?$/i);
       if (catMatch) {
         const catId = decodeURIComponent(catMatch[1]);
@@ -1052,15 +1083,26 @@ export default function App() {
       }
     };
 
+    const handleNicheNavigate = (e) => {
+      const slug = e?.detail?.slug;
+      const targetPath = slug ? `/niche/${slug}` : '/';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, '', targetPath);
+      }
+      handleRouteCheck();
+    };
+
     handleRouteCheck();
 
     window.addEventListener('popstate', handleRouteCheck);
     window.addEventListener('hashchange', handleRouteCheck);
+    window.addEventListener('niche_navigate', handleNicheNavigate);
 
     return () => {
       isMounted = false;
       window.removeEventListener('popstate', handleRouteCheck);
       window.removeEventListener('hashchange', handleRouteCheck);
+      window.removeEventListener('niche_navigate', handleNicheNavigate);
     };
   }, []);
 
@@ -1494,6 +1536,17 @@ export default function App() {
     }
   };
 
+  const handleResetNiche = () => {
+    setActiveNiche(null);
+    setActiveCategory('all');
+    setSearchQuery('');
+    setCurrentPage(1);
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/niche/')) {
+      window.history.pushState({}, '', '/');
+      setActivePath('/');
+    }
+  };
+
   // Render pagination buttons
   const renderPagination = () => {
     if (totalPages <= 1) return null;
@@ -1661,6 +1714,7 @@ export default function App() {
         config={config} 
         activeCategory={activeCategory} 
         activeBundle={activeSeoBundle}
+        activeNiche={activeNiche}
         activePath={activePath}
         bundles={bundles}
         categories={categories} 
@@ -1726,6 +1780,43 @@ export default function App() {
       {/* 4. Main Catalog Section (Bundles Section First) */}
       <main id="bundles-section" role="main" aria-label="Reels Bundles Catalog" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 relative z-10 scroll-mt-24">
         
+        {/* Compact SEO Niche Landing Banner */}
+        {activeNiche && (
+          <div className="mb-6 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-white to-rose-50/60 p-4 sm:p-6 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="space-y-2 max-w-3xl">
+                <h1 className="text-xl sm:text-3xl font-black text-slate-950 tracking-tight leading-tight">
+                  {activeNiche.h1 || activeNiche.title}
+                </h1>
+                {activeNiche.intro && (
+                  <p className="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">
+                    {activeNiche.intro}
+                  </p>
+                )}
+                {Array.isArray(activeNiche.keywords) && activeNiche.keywords.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {activeNiche.keywords.slice(0, 8).map((kw, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/90 text-slate-700 border border-slate-200/80 shadow-2xs"
+                      >
+                        {kw}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={handleResetNiche}
+                className="self-start shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
+              >
+                Show All Bundles
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Section Heading & Category Count */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
