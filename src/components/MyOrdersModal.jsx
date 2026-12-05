@@ -1,17 +1,37 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Search, PackageCheck, FolderOpen, ExternalLink, Calendar, AlertCircle, Clock, MessageCircle, Shield, LogOut, CheckCircle2 } from 'lucide-react';
 import { maskPhoneNumber } from '../utils/security';
 import { clearCustomerSession } from '../utils/sessionManager';
+import { t } from '../utils/i18n';
+import { isInternationalVisitor, getUserCurrency } from '../utils/geoPricing';
 
-export default function MyOrdersModal({ isOpen, onClose, orders, onUserLogout, whatsappNumber }) {
+export default function MyOrdersModal({ isOpen, onClose, orders = [], onUserLogout, whatsappNumber }) {
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState(false);
   const [logoutMessage, setLogoutMessage] = useState('');
+  const [localOrders, setLocalOrders] = useState(orders);
+
+  useEffect(() => {
+    setLocalOrders(orders || []);
+  }, [orders, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   const handleCustomerLogout = () => {
     clearCustomerSession();
+    try {
+      localStorage.removeItem('cheap_reels_orders');
+    } catch (e) {}
+    setLocalOrders([]);
     setQuery('');
     setSearched(false);
     setLogoutMessage('Customer session cleared and logged out securely.');
@@ -23,7 +43,7 @@ export default function MyOrdersModal({ isOpen, onClose, orders, onUserLogout, w
     }, 3000);
   };
 
-  const filteredOrders = orders.filter(order => {
+  const filteredOrders = localOrders.filter(order => {
     if (!query.trim()) return false;
     const q = query.trim().toLowerCase();
     return (
@@ -41,14 +61,19 @@ export default function MyOrdersModal({ isOpen, onClose, orders, onUserLogout, w
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-xl bg-slate-900 border border-slate-700 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="my-orders-modal-title"
+        className="relative w-full max-w-xl bg-slate-900 border border-slate-700 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+      >
         {/* Header */}
         <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
-          <div className="flex items-center gap-2.5">
-            <PackageCheck className="w-6 h-6 text-amber-400" />
+          <div className="flex items-center gap-2.5 text-start">
+            <PackageCheck className="w-6 h-6 text-amber-400 shrink-0" />
             <div>
-              <h3 className="text-lg font-black text-white">Find My Purchased Reels</h3>
-              <p className="text-xs text-slate-400">Track orders & check verification status</p>
+              <h3 id="my-orders-modal-title" className="text-lg font-black text-white">{t('findMyOrders')}</h3>
+              <p className="text-xs text-slate-400">{t('trackOrdersSubtitle')}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -59,10 +84,12 @@ export default function MyOrdersModal({ isOpen, onClose, orders, onUserLogout, w
               title="Clear customer session and order tracking on this device"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <span className="hidden sm:inline">{t('signOut')}</span>
             </button>
             <button
+              type="button"
               onClick={onClose}
+              aria-label={t('close')}
               className="p-1.5 rounded-full bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -82,7 +109,7 @@ export default function MyOrdersModal({ isOpen, onClose, orders, onUserLogout, w
         <div className="p-5 border-b border-slate-800">
           <form onSubmit={handleSearch} className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Enter your WhatsApp Number, UTR, or Order ID"
@@ -91,14 +118,14 @@ export default function MyOrdersModal({ isOpen, onClose, orders, onUserLogout, w
                   setQuery(e.target.value);
                   setSearched(false);
                 }}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl ps-10 pe-4 py-2.5 text-xs sm:text-sm text-white text-start placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
             <button
               type="submit"
               className="px-5 py-2.5 bg-gradient-to-r from-[#FFB701] to-[#FF800B] text-slate-950 font-black rounded-xl text-xs sm:text-sm transition"
             >
-              Search
+              {t('searchBtn')}
             </button>
           </form>
         </div>
@@ -113,19 +140,19 @@ export default function MyOrdersModal({ isOpen, onClose, orders, onUserLogout, w
                 Make sure you typed the exact WhatsApp number or UTR used during purchase.
               </p>
             </div>
-          ) : !searched && orders.length > 0 ? (
-            <div>
+          ) : !searched && localOrders.length > 0 ? (
+            <div className="text-start">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                Recent Orders On This Device ({orders.length})
+                {t('recentOrders')} ({localOrders.length})
               </p>
               <div className="space-y-3">
-                {orders.map((order) => (
+                {localOrders.map((order) => (
                   <OrderItemCard key={order.id} order={order} whatsappNumber={whatsappNumber} />
                 ))}
               </div>
             </div>
           ) : searched && filteredOrders.length > 0 ? (
-            <div className="space-y-3">
+            <div className="space-y-3 text-start">
               {filteredOrders.map((order) => (
                 <OrderItemCard key={order.id} order={order} whatsappNumber={whatsappNumber} />
               ))}
@@ -146,17 +173,26 @@ export default function MyOrdersModal({ isOpen, onClose, orders, onUserLogout, w
 }
 
 function OrderItemCard({ order, whatsappNumber }) {
+  const isIntl = isInternationalVisitor();
+  const currency = getUserCurrency();
   const isPending = order.status === 'PENDING_VERIFICATION' || order.driveLinkUnlocked === false;
   const raw = (whatsappNumber || '7017324978').replace(/\D/g, '');
   const cleanPhone = raw.length === 10 ? `91${raw}` : (raw || '917017324978');
-  const whatsappDisplay = cleanPhone.startsWith('91') && cleanPhone.length === 12 ? `+91 ${cleanPhone.slice(2)}` : `+${cleanPhone}`;
+  const whatsappDisplay = !isIntl && cleanPhone.startsWith('91') && cleanPhone.length === 12
+    ? `+91 ${cleanPhone.slice(2)}`
+    : `+${cleanPhone}`;
   const whatsappUrl = order.whatsappUrl || `https://wa.me/${cleanPhone}?text=${encodeURIComponent(`Hello, my order is ${order.id} and UTR is ${order.utr}. Please verify and send my Google Drive link.`)}`;
 
   const isUsd = order.currency === 'USD' || Boolean(order.usdAmount);
-  const displayAmount = isUsd ? `$${order.usdAmount || order.amount || order.total} USD` : `₹${order.total || order.amount}`;
+  const rawTotal = order.total ?? order.amount ?? currency.minPrice;
+  const displayAmount = isUsd
+    ? `$${order.usdAmount || rawTotal} USD`
+    : isIntl
+      ? currency.format(rawTotal)
+      : `₹${rawTotal}`;
 
   return (
-    <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+    <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3 text-start">
       <div className="flex items-center justify-between text-xs border-b border-slate-800/80 pb-2">
         <div className="flex items-center gap-2">
           <span className="font-mono font-bold text-amber-400">#{order.id}</span>
@@ -174,9 +210,9 @@ function OrderItemCard({ order, whatsappNumber }) {
 
       <div>
         <p className="text-xs font-bold text-white mb-1">
-          {order.items.length} Bundle(s) ({displayAmount}):
+          {order.items.length} {order.items.length === 1 ? t('bundleSingular') : t('bundlesPlural')} ({displayAmount}):
         </p>
-        <ul className="text-xs text-slate-300 list-disc pl-4 space-y-0.5">
+        <ul className="text-xs text-slate-300 list-disc ps-4 space-y-0.5">
           {order.items.map((it, idx) => (
             <li key={idx} className="truncate">
               {it.title} ({it.clipCount})
@@ -198,7 +234,7 @@ function OrderItemCard({ order, whatsappNumber }) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-400 font-bold text-xs rounded-lg border border-emerald-500/30 transition"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>Verify on WhatsApp ({whatsappDisplay})</span>
+              <span>{isIntl ? 'Verify on WhatsApp' : `Verify on WhatsApp (${whatsappDisplay})`}</span>
             </a>
           </div>
         ) : (

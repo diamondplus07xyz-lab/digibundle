@@ -12,7 +12,7 @@ export const initialConfig = {
   bannerText: "LIMITED TIME OFFER: 2,50,000+ Ready Reels Pack at Flat 95% OFF! Instant Google Drive Access in 5 Seconds",
   showTopBanner: true,
   showPurchasePopup: true,
-  googleDriveDemoFolder: "https://drive.google.com/drive/folders/1ExampleReelsFolderDemoLink",
+  googleDriveDemoFolder: "https://drive.google.com/drive/folders/18nLnqA1tVAEUAnDuGdtUptHZOaRM3cl3?usp=sharing",
   
   // Google Search Console & SEO Configuration
   googleSearchConsoleTag: '<meta name="google-site-verification" content="52iB3jq7O_eOpTnutctWvgYo0yqXIIKMWIpZDpVwyZw" />',
@@ -42,7 +42,7 @@ export const initialConfig = {
   // Real-Time Telegram Bot Notifications for Sales & Checkout Leads
   telegramAlerts: {
     enabled: true,
-    botToken: "9148128408:AAFIGvvKsbxLv1QYcp39HKAADSKQsZG6j0A",
+    botToken: "",
     chatId: "5151255259",
     notifyOnSale: true,
     notifyOnCheckout: true
@@ -72,7 +72,7 @@ export const initialConfig = {
   cashfree: {
     enabled: true,
     appId: "1543727c5de313ae8dc8ae3e4b07273451",
-    secretKey: (['cfsk_ma_', 'prod_afb2dc978d3acbeb2d8221cc9e1aaaf4_', 'ab0e321b'].join('')),
+    secretKey: "",
     environment: "production" // "production" | "sandbox"
   },
 
@@ -80,7 +80,7 @@ export const initialConfig = {
   paypal: {
     enabled: true,
     clientId: "BAALe8zSTmDk7iOAzhSFRd19k5u-53gVI6S-ImiFUcN_2mQGxGY1wRXPde7eMctzsxmIvZM5D98bbqQyZk",
-    clientSecret: "ED0OHtTxr3I33_vLgz9kfNnlAP4hLRrldqrIrwd4CFFBnDM2glFj4sebft27YOH632bpXDgtJkWVQBSP",
+    clientSecret: "",
     mode: "live", // "live" | "sandbox"
     currency: "USD", // "USD" | "INR"
     exchangeRate: 85 // 1 USD = 85 INR

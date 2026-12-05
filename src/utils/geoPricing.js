@@ -475,12 +475,17 @@ export function getBundleLocalPrice(item, currencyCode = null) {
     return currency.gtaPrice;
   }
 
+  const inr = Number(item?.price) || 49;
+  if (inr >= 299 && currency.masterPrice) {
+    return currency.masterPrice;
+  }
+
   const usdPrice = getBundleUsdPrice(item);
   const rawLocal = usdPrice * currency.rateFromUsd;
   
   if (currency.code === 'USD') return usdPrice;
   if (currency.code === 'GBP' || currency.code === 'EUR' || currency.code === 'CAD' || currency.code === 'AUD' || currency.code === 'SGD' || currency.code === 'NZD') {
-    return Number(Math.max(currency.minPrice, Math.min(currency.maxPrice, rawLocal)).toFixed(amt => amt % 1 === 0 ? 0 : 2));
+    return Number(Math.max(currency.minPrice, Math.min(currency.maxPrice, rawLocal)).toFixed(rawLocal % 1 === 0 ? 0 : 2));
   }
   
   return Math.round(Math.max(currency.minPrice, Math.min(currency.maxPrice, rawLocal)));
@@ -491,7 +496,7 @@ export function getBundleLocalPrice(item, currencyCode = null) {
  */
 export function calculateUsdTotal(items = [], inrTotal = 0) {
   if (!items || items.length === 0) {
-    return 10;
+    return 0;
   }
 
   let totalUsd = 0;
@@ -516,7 +521,7 @@ export function calculateLocalTotal(items = [], currencyCode = null) {
   const currency = currencyCode ? (SUPPORTED_CURRENCIES[currencyCode] || getUserCurrency()) : getUserCurrency();
 
   if (!items || items.length === 0) {
-    return currency.minPrice;
+    return 0;
   }
 
   if (currency.code === 'INR') {

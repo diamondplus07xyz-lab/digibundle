@@ -2,9 +2,9 @@
 // Enterprise PayPal v2 Orders API Integration
 // Seamless Multi-Currency (INR -> USD) Real-Time Conversion & Instant Fulfillment
 
-const DEFAULT_PAYPAL_CLIENT_ID = process.env.PAYPAL_CLIENT_ID || 'BAALe8zSTmDk7iOAzhSFRd19k5u-53gVI6S-ImiFUcN_2mQGxGY1wRXPde7eMctzsxmIvZM5D98bbqQyZk';
-const DEFAULT_PAYPAL_SECRET = process.env.PAYPAL_SECRET || (['ED0OHtTxr3I33_', 'vLgz9kfNnlAP4hLRrldqrIrwd4CFFBnDM2glFj4sebft27YOH632bpXDgtJk', 'WVQBSP'].join(''));
-const DEFAULT_PAYPAL_MODE = process.env.PAYPAL_MODE || 'live';
+const PAYPAL_CLIENT_ID = process.env.PAYPAL_CLIENT_ID || '';
+const PAYPAL_SECRET = process.env.PAYPAL_SECRET || '';
+const PAYPAL_MODE = process.env.PAYPAL_MODE || 'live';
 
 // Persistent in-memory cache across serverless invocations for instantaneous order reconstruction
 const pendingPaypalOrders = global.__pendingPaypalOrders || (global.__pendingPaypalOrders = new Map());
@@ -44,9 +44,13 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
-  const clientId = DEFAULT_PAYPAL_CLIENT_ID;
-  const clientSecret = DEFAULT_PAYPAL_SECRET;
-  const mode = DEFAULT_PAYPAL_MODE;
+  const clientId = PAYPAL_CLIENT_ID;
+  const clientSecret = PAYPAL_SECRET;
+  const mode = PAYPAL_MODE;
+
+  if (!clientId || !clientSecret) {
+    return res.status(503).json({ success: false, error: 'PayPal gateway is not configured on the server' });
+  }
 
   // =========================================================================
   // GET: Check / Capture PayPal order status by token or order_id
@@ -71,7 +75,10 @@ export default async function handler(req, res) {
         }
       });
 
-      const orderData = await detailRes.json();
+      const orderData = await detailRes.json().catch(() => null);
+      if (!orderData) {
+        return res.status(502).json({ success: false, error: 'Invalid response from PayPal' });
+      }
       const cached = pendingPaypalOrders.get(cleanOrderId);
 
       if (!detailRes.ok) {
@@ -90,9 +97,16 @@ export default async function handler(req, res) {
             'Content-Type': 'application/json'
           }
         });
-        const captureData = await captureRes.json();
+        const captureData = await captureRes.json().catch(() => null);
 
-        if (captureRes.ok && (captureData.status === 'COMPLETED' || captureData.status === 'SAVED')) {
+        if (!captureRes.ok || !captureData) {
+          return res.status(502).json({
+            success: false,
+            error: captureData?.message || captureData?.details?.[0]?.description || 'PayPal capture failed'
+          });
+        }
+
+        if (captureData.status === 'COMPLETED' || captureData.status === 'SAVED') {
           return res.status(200).json({
             success: true,
             paid: true,
@@ -138,8 +152,16 @@ export default async function handler(req, res) {
   // =========================================================================
   if (req.method === 'POST') {
     try {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-      const { action, paypalOrderId, orderId, usdAmount, inrTotal, customerName, customerEmail, customerPhone, customerState, customerCity, returnUrl, cancelUrl, items } = body || {};
+      let body;
+      try {
+        body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      } catch (parseErr) {
+        return res.status(400).json({ success: false, error: 'Invalid JSON request body' });
+      }
+      if (!body || typeof body !== 'object') {
+        return res.status(400).json({ success: false, error: 'Invalid request body' });
+      }
+      const { action, paypalOrderId, orderId, usdAmount, inrTotal, customerName, customerEmail, customerPhone, customerState, customerCity, returnUrl, cancelUrl, items } = body;
 
       const { token, baseUrl } = await getPaypalToken(clientId, clientSecret, mode);
 
@@ -154,7 +176,10 @@ export default async function handler(req, res) {
           }
         });
 
-        const captureData = await captureRes.json();
+        const captureData = await captureRes.json().catch(() => null);
+        if (!captureData) {
+          return res.status(502).json({ success: false, error: 'Invalid response from PayPal capture' });
+        }
         const cached = pendingPaypalOrders.get(cleanId);
 
         if (captureRes.ok && (captureData.status === 'COMPLETED' || captureData.status === 'SAVED')) {
@@ -185,7 +210,12 @@ export default async function handler(req, res) {
       }
 
       const formattedUsd = Number(usdAmount).toFixed(2);
-      const hostUrl = req.headers.referer ? new URL(req.headers.referer).origin : 'https://www.cheapreels.in';
+      let hostUrl = 'https://www.cheapreels.in';
+      if (req.headers.referer) {
+        try {
+          hostUrl = new URL(req.headers.referer).origin;
+        } catch (e) {}
+      }
       const cleanOrderId = orderId || ('CR-' + Math.floor(100000 + Math.random() * 900000));
       const finalReturnUrl = returnUrl || `${hostUrl}/?paypal_return=true&order_id=${cleanOrderId}`;
       const finalCancelUrl = cancelUrl || `${hostUrl}/?paypal_cancel=true`;
@@ -220,7 +250,10 @@ export default async function handler(req, res) {
         body: JSON.stringify(orderPayload)
       });
 
-      const orderData = await orderRes.json();
+      const orderData = await orderRes.json().catch(() => null);
+      if (!orderData) {
+        return res.status(502).json({ success: false, error: 'Invalid response from PayPal' });
+      }
 
       if (!orderRes.ok || !orderData.id) {
         return res.status(orderRes.status).json({
@@ -248,6 +281,25 @@ export default async function handler(req, res) {
 
       pendingPaypalOrders.set(orderData.id, pendingData);
       pendingPaypalOrders.set(cleanOrderId, pendingData);
+
+      // Prune pendingPaypalOrders when size > 500
+      if (pendingPaypalOrders.size > 500) {
+        const now = Date.now();
+        for (const [k, v] of pendingPaypalOrders.entries()) {
+          if (now - (v?.createdAt || 0) > 86400000) {
+            pendingPaypalOrders.delete(k);
+          }
+        }
+        if (pendingPaypalOrders.size > 500) {
+          const excess = pendingPaypalOrders.size - 500;
+          let removed = 0;
+          for (const k of pendingPaypalOrders.keys()) {
+            pendingPaypalOrders.delete(k);
+            removed += 1;
+            if (removed >= excess) break;
+          }
+        }
+      }
 
       return res.status(200).json({
         success: true,

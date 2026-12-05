@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import AnnouncementBar from './components/AnnouncementBar';
 import Navbar from './components/Navbar';
 import SpecialOfferBanner from './components/SpecialOfferBanner';
@@ -34,10 +34,45 @@ import { fetchCloudStoreData, pushCloudStoreData } from './utils/cloudSync';
 import { realtimeSync } from './utils/realtimeSync';
 import { isSecretAdminRoute } from './utils/security';
 import { isInternationalVisitor, COUNTRY_PROFILES, setUserCountry } from './utils/geoPricing';
-import { detectUserLanguage, SUPPORTED_LANGUAGES, setLanguage } from './utils/i18n';
+import { detectUserLanguage, SUPPORTED_LANGUAGES, setLanguage, t } from './utils/i18n';
 import { trackPageView, trackHeartbeat, isBot } from './utils/trafficTracker';
 import { createAuditLogEntry } from './utils/auditLogger';
 import { sendTelegramOrderAlert, sendTelegramCheckoutIntentAlert } from './utils/telegramAlerts';
+
+const STORE_FAQS = [
+  {
+    q: 'Cheap Reels — what is it?',
+    a: "Cheap Reels is India's #1 digital store for ready-to-post 1080p Full HD vertical reels bundles. We provide 2,50,000+ vertical videos across 130+ viral niches with direct Google Drive access at flat 95% discount."
+  },
+  {
+    q: 'What kinds of Reels bundles can I buy here?',
+    a: 'We cover 130+ popular categories including Fitness & Gym, Luxury Lifestyle, Devotional/Sanatan, Anime, Motivation & Mindset, Comedy & Memes, Art & Craft, and Tech videos.'
+  },
+  {
+    q: 'Are the reels 100% watermark-free with no logos?',
+    a: 'Yes, 100%! Every single video is rendered in crisp 1080x1920 Full HD MP4 vertical format without any logos, watermarks, or creator names. You can upload them directly or edit them with your own branding.'
+  },
+  {
+    q: 'How and when do I get my Google Drive link?',
+    a: 'Immediately after completing your payment via UPI QR, Cashfree, or PayPal (International), your official Google Drive download folder is unlocked on your screen in 5 seconds and also sent to your WhatsApp number.'
+  },
+  {
+    q: 'Do I get lifetime access and future updates?',
+    a: 'Yes! Once you purchase a bundle, the Google Drive folder is yours with lifetime access. You can download clips on your PC or smartphone anytime without expiration.'
+  },
+  {
+    q: 'Can I use these reels for client pages and commercial use?',
+    a: 'Absolutely! All bundles include full commercial use rights. You can use them to grow your own pages, monetize Instagram theme pages, or post for your clients.'
+  }
+];
+
+const parseSortableTimestamp = (item) => {
+  const raw = item?.date || item?.createdAt || item?.timestamp;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (!raw) return 0;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
 
 // Helper to identify and discard demo/test orders from legacy local storage or test runs
 const isDemoOrder = (o) => {
@@ -182,8 +217,13 @@ export default function App() {
   });
 
   const [cart, setCart] = useState(() => {
-    const saved = localStorage.getItem('cheap_reels_cart');
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem('cheap_reels_cart');
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
   });
 
   // Real Visitor Analytics Tracking with Strict 1-IP = 1 Unique Visitor
@@ -241,19 +281,25 @@ export default function App() {
     }
 
     // 1. Initial Page View Tracking via first-party analytics engine
-    trackPageView(window.location.pathname || '/', document.title || 'Cheap Reels Store');
+    try {
+      trackPageView(window.location.pathname || '/', document.title || 'Cheap Reels Store');
+    } catch (e) {}
 
     // 2. Active Visitor Heartbeat Timer (runs every 10 seconds while tab is active)
     const heartbeatTimer = setInterval(() => {
       if (!document.hidden && !isSecretAdminRoute(window.location.pathname) && !window.location.pathname.includes('admin')) {
-        trackHeartbeat(window.location.pathname || '/');
+        try {
+          trackHeartbeat(window.location.pathname || '/');
+        } catch (e) {}
       }
     }, 10000);
 
     // 3. Tab visibility listener
     const handleVisibilityChange = () => {
       if (!document.hidden && !isSecretAdminRoute(window.location.pathname) && !window.location.pathname.includes('admin')) {
-        trackHeartbeat(window.location.pathname || '/');
+        try {
+          trackHeartbeat(window.location.pathname || '/');
+        } catch (e) {}
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -261,7 +307,9 @@ export default function App() {
     // 4. SPA Route changes listener
     const handlePopState = () => {
       if (!isSecretAdminRoute(window.location.pathname) && !window.location.pathname.includes('admin')) {
-        trackPageView(window.location.pathname || '/', document.title || 'Cheap Reels Store');
+        try {
+          trackPageView(window.location.pathname || '/', document.title || 'Cheap Reels Store');
+        } catch (e) {}
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -277,12 +325,16 @@ export default function App() {
       } catch (e) {}
 
       if (!ip) {
-        let devId = localStorage.getItem('cheap_reels_device_id');
-        if (!devId) {
-          devId = 'dev_' + Math.random().toString(36).substring(2, 10);
-          localStorage.setItem('cheap_reels_device_id', devId);
+        try {
+          let devId = localStorage.getItem('cheap_reels_device_id');
+          if (!devId) {
+            devId = 'dev_' + Math.random().toString(36).substring(2, 10);
+            localStorage.setItem('cheap_reels_device_id', devId);
+          }
+          ip = devId;
+        } catch (e) {
+          ip = 'dev_' + Math.random().toString(36).substring(2, 10);
         }
-        ip = devId;
       }
 
       if (!isMounted) return;
@@ -354,10 +406,12 @@ export default function App() {
       : (isMobileDevice ? 'Mobile Visitor' : 'Desktop Visitor');
 
     // Also log to first-party analytics engine if not admin & not bot
-    if (!isBot() && !isSecretAdminRoute(window.location.pathname) && !window.location.pathname.includes('admin')) {
-      const cleanPath = window.location.pathname + '#' + String(pageOrAction).replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 25);
-      trackPageView(cleanPath, pageOrAction);
-    }
+    try {
+      if (!isBot() && !isSecretAdminRoute(window.location.pathname) && !window.location.pathname.includes('admin')) {
+        const cleanPath = window.location.pathname + '#' + String(pageOrAction).replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 25);
+        trackPageView(cleanPath, pageOrAction);
+      }
+    } catch (e) {}
 
     setVisitorStats(prev => {
       const newAction = {
@@ -385,31 +439,35 @@ export default function App() {
 
   // Centralized audit logger for customer storefront & system actions
   const logUserActivity = (eventName, title, detail, options = {}) => {
-    const entry = createAuditLogEntry({
-      category: options.category || 'USER',
-      eventName,
-      title,
-      detail,
-      actorType: options.actorType || 'Customer',
-      actorId: options.actorId || (currentVisitorIp ? (currentVisitorIp.startsWith('dev_') ? 'device_' + currentVisitorIp.replace('dev_', '') : currentVisitorIp) : 'customer_guest'),
-      targetEntity: options.targetEntity || 'Storefront',
-      targetId: options.targetId || '',
-      status: options.status || 'Success',
-      metadata: options.metadata || {},
-      ip: currentVisitorIp || ''
-    });
+    try {
+      const entry = createAuditLogEntry({
+        category: options.category || 'USER',
+        eventName,
+        title,
+        detail,
+        actorType: options.actorType || 'Customer',
+        actorId: options.actorId || (currentVisitorIp ? (currentVisitorIp.startsWith('dev_') ? 'device_' + currentVisitorIp.replace('dev_', '') : currentVisitorIp) : 'customer_guest'),
+        targetEntity: options.targetEntity || 'Storefront',
+        targetId: options.targetId || '',
+        status: options.status || 'Success',
+        metadata: options.metadata || {},
+        ip: currentVisitorIp || ''
+      });
 
-    setActivityLogs(prev => {
-      const updated = [entry, ...(prev || [])].slice(0, 300);
-      try {
-        localStorage.setItem('cheap_reels_activity_logs', JSON.stringify(updated));
-      } catch (e) {}
-      try {
-        realtimeSync.pushUpdate({ activityLogs: updated, updateType: 'LOGS_UPDATED' });
-      } catch (e) {}
-      return updated;
-    });
-    return entry;
+      setActivityLogs(prev => {
+        const updated = [entry, ...(prev || [])].slice(0, 300);
+        try {
+          localStorage.setItem('cheap_reels_activity_logs', JSON.stringify(updated));
+        } catch (e) {}
+        try {
+          realtimeSync.pushUpdate({ activityLogs: updated, updateType: 'LOGS_UPDATED' });
+        } catch (e) {}
+        return updated;
+      });
+      return entry;
+    } catch (e) {
+      return null;
+    }
   };
 
   // Dynamic Favicon and Title update
@@ -522,8 +580,27 @@ export default function App() {
     }
   }, [config?.googleSearchConsoleTag, config?.bingVerificationTag, config?.seoTitle, config?.seoDescription, config?.seoKeywords]);
 
-  // Filter & Search states
-  const [activeCategory, setActiveCategory] = useState('all');
+  // Filter & Search states (with initial /category/<id> & /bundle/<id> URL path support)
+  const [activeCategory, setActiveCategory] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const catMatch = window.location.pathname.match(/^\/category\/([^/]+)\/?$/i);
+      if (catMatch) {
+        const catId = decodeURIComponent(catMatch[1]);
+        if (categories.some(c => c.id === catId)) return catId;
+      }
+    }
+    return 'all';
+  });
+  const [previewBundle, setPreviewBundle] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const bundleMatch = window.location.pathname.match(/^\/bundle\/([^/]+)\/?$/i);
+      if (bundleMatch) {
+        const bundleId = decodeURIComponent(bundleMatch[1]);
+        return initialBundles.find(b => b.id === bundleId) || null;
+      }
+    }
+    return null;
+  });
   const [searchQuery, setSearchQuery] = useState('');
 
   // Fixed 15 reels bundles per page as requested
@@ -545,6 +622,14 @@ export default function App() {
   const [activePolicy, setActivePolicy] = useState(null);
   const [cashfreeVerifying, setCashfreeVerifying] = useState(false);
   const [paypalVerifying, setPaypalVerifying] = useState(false);
+
+  const ordersRef = useRef(orders);
+  useEffect(() => {
+    ordersRef.current = orders;
+  }, [orders]);
+
+  const cashfreePollingRef = useRef(false);
+  const paypalPollingRef = useRef(false);
 
   // Real-Time Telegram Alert for High-Intent Checkout Visits (Lead Alerts)
   useEffect(() => {
@@ -570,21 +655,27 @@ export default function App() {
     if (typeof window === 'undefined') return;
     const urlParams = new URLSearchParams(window.location.search);
     const cfOrderId = urlParams.get('cf_order_id');
-    if (!cfOrderId) return;
+    if (!cfOrderId || cashfreePollingRef.current) return;
 
+    let isMounted = true;
+    let retryTimer = null;
+    cashfreePollingRef.current = true;
     setCashfreeVerifying(true);
 
     let attempts = 0;
     const maxAttempts = 6;
 
     const verifyAndFulfill = async () => {
+      if (!isMounted) return;
       try {
         attempts++;
         const res = await fetch(`/api/cashfree?order_id=${encodeURIComponent(cfOrderId)}`);
         const data = await res.json().catch(() => null);
+        if (!isMounted) return;
 
         if (data && (data.paid || data.order_status === 'PAID')) {
           setCashfreeVerifying(false);
+          cashfreePollingRef.current = false;
 
           // 1. Recover pending order from localStorage
           let pending = null;
@@ -646,7 +737,8 @@ export default function App() {
             date: pending?.date || new Date().toISOString()
           };
 
-          // 5. Update state & permanent localStorage
+          // 5. Update state & permanent localStorage (avoiding stale orders closure)
+          const latestOrders = [verifiedOrder, ...(ordersRef.current || []).filter(o => o.id !== cfOrderId)];
           setOrders(prev => {
             const others = (prev || []).filter(o => o.id !== cfOrderId);
             return [verifiedOrder, ...others];
@@ -679,7 +771,7 @@ export default function App() {
           // 9. Sync with Central Database in real time
           try {
             realtimeSync.pushUpdate({
-              orders: [verifiedOrder, ...orders.filter(o => o.id !== cfOrderId)],
+              orders: latestOrders,
               config,
               bundles,
               updateType: 'ORDERS_UPDATED'
@@ -698,10 +790,11 @@ export default function App() {
 
         } else if (data && (data.order_status === 'ACTIVE' || data.order_status === 'PENDING') && attempts < maxAttempts) {
           // Cashfree order status is still propagating, retry in 1.5 seconds
-          setTimeout(verifyAndFulfill, 1500);
+          retryTimer = setTimeout(verifyAndFulfill, 1500);
         } else {
           // Finished attempts or payment was not successful
           setCashfreeVerifying(false);
+          cashfreePollingRef.current = false;
           // If pending order exists in localStorage and was already marked VERIFIED previously, restore it
           try {
             const savedOrders = JSON.parse(localStorage.getItem('cheap_reels_orders') || '[]');
@@ -716,15 +809,23 @@ export default function App() {
         }
       } catch (err) {
         console.error('Cashfree return verification error:', err);
+        if (!isMounted) return;
         if (attempts < maxAttempts) {
-          setTimeout(verifyAndFulfill, 1500);
+          retryTimer = setTimeout(verifyAndFulfill, 1500);
         } else {
           setCashfreeVerifying(false);
+          cashfreePollingRef.current = false;
         }
       }
     };
 
     verifyAndFulfill();
+
+    return () => {
+      isMounted = false;
+      if (retryTimer) clearTimeout(retryTimer);
+      cashfreePollingRef.current = false;
+    };
   }, [bundles, config]);
 
   // Automatic Verification & Fulfillment for PayPal Returns (Enterprise Cloud Delivery)
@@ -739,22 +840,28 @@ export default function App() {
       return;
     }
     const isPaypalReturn = urlParams.get('paypal_return') === 'true';
-    const paypalOrderId = urlParams.get('order_id') || urlParams.get('token');
-    if (!isPaypalReturn || !paypalOrderId) return;
+    const paypalOrderId = urlParams.get('token') || urlParams.get('order_id');
+    if (!isPaypalReturn || !paypalOrderId || paypalPollingRef.current) return;
 
+    let isMounted = true;
+    let retryTimer = null;
+    paypalPollingRef.current = true;
     setPaypalVerifying(true);
 
     let attempts = 0;
     const maxAttempts = 6;
 
     const verifyAndFulfillPaypal = async () => {
+      if (!isMounted) return;
       try {
         attempts++;
         const res = await fetch(`/api/paypal?order_id=${encodeURIComponent(paypalOrderId)}`);
         const data = await res.json().catch(() => null);
+        if (!isMounted) return;
 
         if (data && (data.paid || data.status === 'COMPLETED')) {
           setPaypalVerifying(false);
+          paypalPollingRef.current = false;
 
           let pending = null;
           try {
@@ -768,9 +875,13 @@ export default function App() {
           } else if (Array.isArray(data.items) && data.items.length > 0) {
             rawItems = data.items;
           } else {
-            const savedOrders = JSON.parse(localStorage.getItem('cheap_reels_orders') || '[]');
-            const matched = savedOrders.find(o => o.id === paypalOrderId || o.paymentId === paypalOrderId);
-            if (matched && matched.items?.length > 0) rawItems = matched.items;
+            try {
+              const savedOrders = JSON.parse(localStorage.getItem('cheap_reels_orders') || '[]');
+              const matched = Array.isArray(savedOrders)
+                ? savedOrders.find(o => o.id === paypalOrderId || o.paymentId === paypalOrderId)
+                : null;
+              if (matched && matched.items?.length > 0) rawItems = matched.items;
+            } catch (e) {}
           }
 
           if (!rawItems || rawItems.length === 0) {
@@ -794,6 +905,7 @@ export default function App() {
             state: pending?.state || data.customer_state || '',
             city: pending?.city || data.customer_city || '',
             total: pending?.total || Math.round(Number(data.amount || 1)),
+            usdAmount: pending?.usdAmount || data.amount,
             items: securedItems,
             gateway: 'PayPal',
             paymentApp: `PayPal ($${Math.round(Number(data.amount || pending?.usdAmount || pending?.total || 29))} USD)`,
@@ -817,19 +929,7 @@ export default function App() {
           });
 
           try {
-            sendTelegramNewSaleAlert({
-              order: finalOrder,
-              items: securedItems,
-              customerName: finalOrder.name,
-              customerPhone: finalOrder.whatsapp,
-              customerEmail: finalOrder.email,
-              customerState: finalOrder.state,
-              customerCity: finalOrder.city,
-              gateway: 'PayPal',
-              amount: finalOrder.total,
-              usdAmount: pending?.usdAmount || data.amount,
-              paymentId: finalOrder.paymentId
-            });
+            sendTelegramOrderAlert(finalOrder, config);
           } catch (e) {}
 
           setCompletedOrder(finalOrder);
@@ -838,23 +938,32 @@ export default function App() {
             window.history.replaceState({}, '', window.location.pathname);
           } catch (e) {}
         } else if (attempts < maxAttempts) {
-          setTimeout(verifyAndFulfillPaypal, 1500);
+          retryTimer = setTimeout(verifyAndFulfillPaypal, 1500);
         } else {
           setPaypalVerifying(false);
+          paypalPollingRef.current = false;
           try {
             window.history.replaceState({}, '', window.location.pathname);
           } catch (e) {}
         }
       } catch (e) {
+        if (!isMounted) return;
         if (attempts < maxAttempts) {
-          setTimeout(verifyAndFulfillPaypal, 1500);
+          retryTimer = setTimeout(verifyAndFulfillPaypal, 1500);
         } else {
           setPaypalVerifying(false);
+          paypalPollingRef.current = false;
         }
       }
     };
 
     verifyAndFulfillPaypal();
+
+    return () => {
+      isMounted = false;
+      if (retryTimer) clearTimeout(retryTimer);
+      paypalPollingRef.current = false;
+    };
   }, [bundles, config]);
 
   // Cryptographic Zero-Knowledge Route Vault:
@@ -900,6 +1009,24 @@ export default function App() {
         setIsAdminOpen(false);
         setIsAdminDecoyOpen(false);
       }
+
+      const rawPath = window.location.pathname || '';
+      const catMatch = rawPath.match(/^\/category\/([^/]+)\/?$/i);
+      if (catMatch) {
+        const catId = decodeURIComponent(catMatch[1]);
+        if (categories.some(c => c.id === catId)) {
+          setActiveCategory(catId);
+          setPreviewBundle(null);
+        }
+      } else {
+        const bundleMatch = rawPath.match(/^\/bundle\/([^/]+)\/?$/i);
+        if (bundleMatch) {
+          const bundleId = decodeURIComponent(bundleMatch[1]);
+          const matched = bundles.find(b => b.id === bundleId) || initialBundles.find(b => b.id === bundleId) || null;
+          setPreviewBundle(matched);
+          if (matched?.category) setActiveCategory(matched.category);
+        }
+      }
     };
 
     handleRouteCheck();
@@ -930,23 +1057,23 @@ export default function App() {
 
   // Sync state to LocalStorage
   useEffect(() => {
-    localStorage.setItem('cheap_reels_config_v2', JSON.stringify(config));
+    try { localStorage.setItem('cheap_reels_config_v2', JSON.stringify(config)); } catch (e) {}
   }, [config]);
 
   useEffect(() => {
-    localStorage.setItem('cheap_reels_bundles_v8', JSON.stringify(bundles));
+    try { localStorage.setItem('cheap_reels_bundles_v9', JSON.stringify(bundles)); } catch (e) {}
   }, [bundles]);
 
   useEffect(() => {
-    localStorage.setItem('cheap_reels_orders', JSON.stringify(orders));
+    try { localStorage.setItem('cheap_reels_orders', JSON.stringify(orders)); } catch (e) {}
   }, [orders]);
 
   useEffect(() => {
-    localStorage.setItem('cheap_reels_cart', JSON.stringify(cart));
+    try { localStorage.setItem('cheap_reels_cart', JSON.stringify(cart)); } catch (e) {}
   }, [cart]);
 
   useEffect(() => {
-    localStorage.setItem('cheap_reels_activity_logs', JSON.stringify(activityLogs));
+    try { localStorage.setItem('cheap_reels_activity_logs', JSON.stringify(activityLogs)); } catch (e) {}
   }, [activityLogs]);
 
   // Apply incoming remote cloud store data into state & storage
@@ -1024,7 +1151,7 @@ export default function App() {
             }
           }
         }
-        const merged = Array.from(map.values()).sort((a, b) => (b.createdAt || b.timestamp || b.id || 0) - (a.createdAt || a.timestamp || a.id || 0));
+        const merged = Array.from(map.values()).sort((a, b) => parseSortableTimestamp(b) - parseSortableTimestamp(a));
         try { localStorage.setItem('cheap_reels_orders', JSON.stringify(merged)); } catch (e) {}
         return merged;
       });
@@ -1075,7 +1202,7 @@ export default function App() {
         for (const l of (prev || [])) if (l && l.id) logMap.set(l.id, l);
         for (const l of cloudData.activityLogs) if (l && l.id) logMap.set(l.id, l);
         const mergedLogs = Array.from(logMap.values())
-          .sort((a, b) => (b.id || 0) - (a.id || 0))
+          .sort((a, b) => parseSortableTimestamp(b) - parseSortableTimestamp(a))
           .slice(0, 100);
         try { localStorage.setItem('cheap_reels_activity_logs', JSON.stringify(mergedLogs)); } catch (e) {}
         return mergedLogs;
@@ -1379,7 +1506,7 @@ export default function App() {
                 : 'bg-white hover:bg-slate-50 text-slate-950 border-slate-300 shadow-xs'
             }`}
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
             <span className="hidden sm:inline">Prev</span>
           </button>
 
@@ -1439,15 +1566,15 @@ export default function App() {
             }`}
           >
             <span className="hidden sm:inline">Next</span>
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-4 h-4 rtl:rotate-180" />
           </button>
         </div>
       </div>
     );
   };
 
-  // If Website Maintenance Mode is active and admin has not unlocked in current session and not navigating to secret admin route
-  if (config.maintenanceMode && !isAdminUnlocked && !isAdminOpen) {
+  // If Website Maintenance Mode is active and admin has not unlocked in current session and not navigating to secret admin or /admin decoy route
+  if (config.maintenanceMode && !isAdminUnlocked && !isAdminOpen && !isAdminDecoyOpen) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-white font-bold">Loading Cheap Reels...</div>}>
         <MaintenanceScreen
@@ -1459,7 +1586,7 @@ export default function App() {
           onTurnOffMaintenance={() => {
             const updated = { ...config, maintenanceMode: false };
             setConfig(updated);
-            localStorage.setItem('cheap_reels_config_v2', JSON.stringify(updated));
+            try { localStorage.setItem('cheap_reels_config_v2', JSON.stringify(updated)); } catch (e) {}
             try {
               realtimeSync.pushUpdate({ config: updated, bundles, orders, visitorStats, activityLogs, updateType: 'CONFIG_UPDATED' });
             } catch {}
@@ -1489,17 +1616,31 @@ export default function App() {
         backgroundColor: '#ffffff'
       };
 
+  const activeSeoBundle =
+    previewBundle ||
+    bundles.find(b => b.id === activePlayingId) ||
+    (isCheckoutOpen && checkoutItems.length === 1 ? checkoutItems[0] : null);
+
+  const singularLabel = t('bundleSingular');
+  const pluralLabel = t('bundlesPlural');
+  const bundleCountLabel =
+    filteredBundles.length === 1
+      ? (singularLabel && singularLabel !== 'bundleSingular' ? singularLabel : 'Bundle')
+      : (pluralLabel && pluralLabel !== 'bundlesPlural' ? pluralLabel : 'Bundles Available');
+
   return (
     <div 
-      className="min-h-screen text-slate-900 flex flex-col relative overflow-hidden pb-16 sm:pb-0 transition-colors duration-500"
+      className="min-h-screen text-slate-900 flex flex-col relative overflow-x-clip pb-16 sm:pb-0 transition-colors duration-500"
       style={backgroundStyle}
     >
       {/* Dynamic SEO, Open Graph & Structured Data (JSON-LD) */}
       <SEOHead 
         config={config} 
         activeCategory={activeCategory} 
+        activeBundle={activeSeoBundle}
         categories={categories} 
-        searchQuery={searchQuery} 
+        searchQuery={searchQuery}
+        faqs={STORE_FAQS}
       />
       {/* Ambient Lighting only when single-tone mode is explicitly active */}
       {isLightRed ? (
@@ -1588,7 +1729,7 @@ export default function App() {
               </button>
             )}
             <div className="inline-flex items-center gap-2 px-4 py-2 bg-white rounded-2xl border border-slate-200 text-xs font-black text-slate-900 shadow-sm">
-              <span>{filteredBundles.length} Bundles Available</span>
+              <span>{filteredBundles.length} {bundleCountLabel}</span>
             </div>
           </div>
         </div>
@@ -1727,6 +1868,10 @@ export default function App() {
             onClose={() => setIsMyOrdersOpen(false)}
             orders={orders}
             onUserLogout={() => {
+              setOrders([]);
+              try {
+                localStorage.removeItem('cheap_reels_orders');
+              } catch (e) {}
               logUserActivity('USER_LOGOUT', 'Customer Session Cleared', 'Customer cleared order tracking history and logged out of session.', {
                 targetEntity: 'CustomerSession',
                 actorType: 'Customer'

@@ -14,13 +14,13 @@ const GITHUB_PRIMARY_REPO = 'diamondplus07xyz-lab/cheapreels';
 const GITHUB_MIRROR_REPO = 'diamondplus07xyz-lab/digibundle';
 const GITHUB_FILE_PATH = 'public/data/store_config.json';
 
-// Central Database Access Token with resilient fallback
-const GITHUB_TOKEN = process.env.GITHUB_TOKEN || (['ghp', '_CSAFo7DVo2QB5pU', 'yrJxWcKOgyHDcBj24KzPz'].join(''));
+// Central Database Access Token (from environment only)
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 
 // Authorized Admin Hashes
 const VALID_ADMIN_HASHES = new Set([
-  '9f5bd4769ef79855c629f60e26112604bf2010bc1ff1a9c89fcc48751887e220', // Default admin hash (1Vivek@singh)
-  'b2b90e6ebc104d279ceeee03c39389f3c2c48a0068b4c3c20955fae250e0ef7e'  // 800033
+  '9f5bd4769ef79855c629f60e26112604bf2010bc1ff1a9c89fcc48751887e220', // Default admin hash
+  'b2b90e6ebc104d279ceeee03c39389f3c2c48a0068b4c3c20955fae250e0ef7e'  // Secondary admin hash
 ]);
 if (process.env.ADMIN_AUTH_HASH) {
   VALID_ADMIN_HASHES.add(process.env.ADMIN_AUTH_HASH);
@@ -77,21 +77,53 @@ function isValidOrderSchema(o) {
 function sanitizeConfigForStorage(conf = {}) {
   const sanitized = { ...conf };
   delete sanitized.adminPasscode;
+  delete sanitized.telegramToken;
   if (sanitized.razorpay) {
     sanitized.razorpay = { ...sanitized.razorpay };
     delete sanitized.razorpay.keySecret;
   }
   if (sanitized.cashfree) {
-    sanitized.cashfree = { 
-      ...sanitized.cashfree,
-      secretKey: sanitized.cashfree.secretKey || (['cfsk_ma_', 'prod_afb2dc978d3acbeb2d8221cc9e1aaaf4_', 'ab0e321b'].join(''))
-    };
+    sanitized.cashfree = { ...sanitized.cashfree };
+    delete sanitized.cashfree.secretKey;
   }
   if (sanitized.paypal) {
     sanitized.paypal = { ...sanitized.paypal };
     delete sanitized.paypal.clientSecret;
   }
   return sanitized;
+}
+
+function sanitizeResponseData(data, isAdmin = false) {
+  if (!data || typeof data !== 'object') return data;
+  const sanitized = {
+    ...data,
+    config: sanitizeConfigForStorage(data.config || {})
+  };
+
+  if (!isAdmin) {
+    sanitized.orders = [];
+    if (sanitized.visitorStats && typeof sanitized.visitorStats === 'object') {
+      sanitized.visitorStats = {
+        ...sanitized.visitorStats,
+        knownIps: [],
+        recentVisits: []
+      };
+    }
+    sanitized.activityLogs = [];
+  }
+
+  return sanitized;
+}
+
+function getOrderTimestamp(o) {
+  if (!o) return 0;
+  const raw = o.date || o.createdAt || o.timestamp;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+  if (typeof raw === 'string' && raw.trim()) {
+    const parsed = Date.parse(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
 }
 
 function mergeOrders(existing = [], incoming = [], isAdmin = false) {
@@ -127,7 +159,7 @@ function mergeOrders(existing = [], incoming = [], isAdmin = false) {
     }
   }
 
-  return Array.from(map.values()).sort((a, b) => (b.createdAt || b.timestamp || b.id || 0) - (a.createdAt || a.timestamp || a.id || 0));
+  return Array.from(map.values()).sort((a, b) => getOrderTimestamp(b) - getOrderTimestamp(a));
 }
 
 function mergeVisitorStats(existing = {}, incoming = {}) {
@@ -231,6 +263,7 @@ export default async function handler(req, res) {
   // =========================================================================
   if (req.method === 'GET') {
     const now = Date.now();
+    const isAdmin = isAuthorizedAdmin(req);
 
     // Fast-path: In-memory cache valid within 2 seconds
     if (cacheData && (now - lastCacheTime < CACHE_TTL_MS)) {
@@ -238,7 +271,7 @@ export default async function handler(req, res) {
         success: true,
         source: 'memory_cache',
         updatedAt: cacheData.updatedAt,
-        data: cacheData
+        data: sanitizeResponseData(cacheData, isAdmin)
       });
     }
 
@@ -267,7 +300,7 @@ export default async function handler(req, res) {
                 success: true,
                 source: 'github_central_db',
                 updatedAt: parsedData.updatedAt,
-                data: parsedData
+                data: sanitizeResponseData(parsedData, isAdmin)
               });
             }
           }
@@ -285,7 +318,7 @@ export default async function handler(req, res) {
         success: true,
         source: 'stale_cache',
         updatedAt: cacheData.updatedAt,
-        data: cacheData
+        data: sanitizeResponseData(cacheData, isAdmin)
       });
     }
 
@@ -298,7 +331,7 @@ export default async function handler(req, res) {
         success: true,
         source: 'bundled_disk_fallback',
         updatedAt: localFallback.updatedAt,
-        data: localFallback
+        data: sanitizeResponseData(localFallback, isAdmin)
       });
     }
 
@@ -314,7 +347,12 @@ export default async function handler(req, res) {
   // =========================================================================
   if (req.method === 'POST') {
     try {
-      const payload = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      let payload;
+      try {
+        payload = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      } catch (parseErr) {
+        return res.status(400).json({ success: false, error: 'Invalid JSON payload' });
+      }
       if (!payload || typeof payload !== 'object') {
         return res.status(400).json({ success: false, error: 'Empty or invalid JSON payload' });
       }
@@ -333,64 +371,69 @@ export default async function handler(req, res) {
         });
       }
 
-      // 1. Fetch current file SHA from GitHub Primary Repository
-      let base = cacheData || readLocalBundledFile() || {};
-      let primarySha = null;
-
-      if (GITHUB_TOKEN) {
-        try {
-          const getRes = await fetch(`https://api.github.com/repos/${GITHUB_PRIMARY_REPO}/contents/${GITHUB_FILE_PATH}`, {
-            headers: {
-              'User-Agent': 'CheapReels-App',
-              'Authorization': `token ${GITHUB_TOKEN}`,
-              'Accept': 'application/vnd.github.v3+json'
+      const fetchPrimaryState = async () => {
+        let baseData = cacheData || readLocalBundledFile() || {};
+        let sha = null;
+        if (GITHUB_TOKEN) {
+          try {
+            const getRes = await fetch(`https://api.github.com/repos/${GITHUB_PRIMARY_REPO}/contents/${GITHUB_FILE_PATH}`, {
+              headers: {
+                'User-Agent': 'CheapReels-App',
+                'Authorization': `token ${GITHUB_TOKEN}`,
+                'Accept': 'application/vnd.github.v3+json'
+              }
+            });
+            if (getRes.ok) {
+              const fileInfo = await getRes.json();
+              sha = fileInfo.sha;
+              if (fileInfo.content) {
+                const currentStr = Buffer.from(fileInfo.content, 'base64').toString('utf8');
+                baseData = JSON.parse(currentStr);
+              }
             }
-          });
-          if (getRes.ok) {
-            const fileInfo = await getRes.json();
-            primarySha = fileInfo.sha;
-            if (fileInfo.content) {
-              const currentStr = Buffer.from(fileInfo.content, 'base64').toString('utf8');
-              base = JSON.parse(currentStr);
-            }
+          } catch (e) {
+            console.warn('Could not retrieve existing GitHub file info:', e);
           }
-        } catch (e) {
-          console.warn('Could not retrieve existing GitHub file info:', e);
         }
-      }
-
-      const existingConfig = base?.config || {};
-      const existingBundles = base?.bundles || [];
-      const existingOrders = base?.orders || [];
-      const existingStats = base?.visitorStats || {};
-      const existingLogs = base?.activityLogs || [];
-
-      // 2. Merge data with role-based integrity
-      const mergedConfig = (isAdmin && payload.config) 
-        ? sanitizeConfigForStorage({ ...existingConfig, ...payload.config }) 
-        : existingConfig;
-
-      // Bundles catalog: When admin sends updated bundles, replace with admin's latest catalog
-      const mergedBundles = (isAdmin && Array.isArray(payload.bundles) && payload.bundles.length > 0) 
-        ? payload.bundles 
-        : existingBundles;
-
-      const mergedOrders = mergeOrders(existingOrders, payload.orders || [], isAdmin);
-      const mergedStats = mergeVisitorStats(existingStats, payload.visitorStats || {});
-      const mergedLogs = mergeActivityLogs(existingLogs, payload.activityLogs || [], isAdmin);
-
-      const nowTimestamp = Date.now();
-      const updatedData = {
-        version: '2.0',
-        updatedAt: nowTimestamp,
-        lastModifiedByDevice: payload.lastModifiedByDevice || 'unknown',
-        lastModifiedDeviceLabel: payload.lastModifiedDeviceLabel || (isAdmin ? 'Admin Terminal' : 'Customer Client'),
-        config: mergedConfig,
-        bundles: mergedBundles,
-        orders: mergedOrders,
-        visitorStats: mergedStats,
-        activityLogs: mergedLogs
+        return { baseData, sha };
       };
+
+      const buildUpdatedData = (baseData, timestamp) => {
+        const existingConfig = baseData?.config || {};
+        const existingBundles = baseData?.bundles || [];
+        const existingOrders = baseData?.orders || [];
+        const existingStats = baseData?.visitorStats || {};
+        const existingLogs = baseData?.activityLogs || [];
+
+        const mergedConfig = (isAdmin && payload.config)
+          ? sanitizeConfigForStorage({ ...existingConfig, ...payload.config })
+          : sanitizeConfigForStorage(existingConfig);
+
+        const mergedBundles = (isAdmin && Array.isArray(payload.bundles) && payload.bundles.length > 0)
+          ? payload.bundles
+          : existingBundles;
+
+        const mergedOrders = mergeOrders(existingOrders, payload.orders || [], isAdmin);
+        const mergedStats = mergeVisitorStats(existingStats, payload.visitorStats || {});
+        const mergedLogs = mergeActivityLogs(existingLogs, payload.activityLogs || [], isAdmin);
+
+        return {
+          version: '2.0',
+          updatedAt: timestamp,
+          lastModifiedByDevice: payload.lastModifiedByDevice || 'unknown',
+          lastModifiedDeviceLabel: payload.lastModifiedDeviceLabel || (isAdmin ? 'Admin Terminal' : 'Customer Client'),
+          config: mergedConfig,
+          bundles: mergedBundles,
+          orders: mergedOrders,
+          visitorStats: mergedStats,
+          activityLogs: mergedLogs
+        };
+      };
+
+      // 1. Fetch current file SHA from GitHub Primary Repository
+      const { baseData: initialBase, sha: initialSha } = await fetchPrimaryState();
+      const nowTimestamp = Date.now();
+      let updatedData = buildUpdatedData(initialBase, nowTimestamp);
 
       // 3. Immediately update in-memory cache so all requests on this instance see it instantly
       cacheData = updatedData;
@@ -402,14 +445,8 @@ export default async function handler(req, res) {
       const shouldCommitToGit = isAdmin || payload.updateType === 'ORDERS_UPDATED' || payload.action === 'customer_order_verified';
 
       if (GITHUB_TOKEN && shouldCommitToGit) {
-        const base64Content = Buffer.from(JSON.stringify(updatedData, null, 2)).toString('base64');
-        const commitBody = JSON.stringify({
-          message: `Universal cross-device sync [skip ci] (${isAdmin ? 'Admin' : 'Order Update'})`,
-          content: base64Content,
-          ...(primarySha ? { sha: primarySha } : {})
-        });
-
-        try {
+        const commitToPrimary = async (dataToWrite, sha) => {
+          const base64Content = Buffer.from(JSON.stringify(dataToWrite, null, 2)).toString('base64');
           const putRes = await fetch(`https://api.github.com/repos/${GITHUB_PRIMARY_REPO}/contents/${GITHUB_FILE_PATH}`, {
             method: 'PUT',
             headers: {
@@ -418,8 +455,30 @@ export default async function handler(req, res) {
               'Content-Type': 'application/json',
               'Accept': 'application/vnd.github.v3+json'
             },
-            body: commitBody
+            body: JSON.stringify({
+              message: `Universal cross-device sync [skip ci] (${isAdmin ? 'Admin' : 'Order Update'})`,
+              content: base64Content,
+              ...(sha ? { sha } : {})
+            })
           });
+          return { putRes, base64Content };
+        };
+
+        let finalBase64 = '';
+        try {
+          let { putRes, base64Content } = await commitToPrimary(updatedData, initialSha);
+          finalBase64 = base64Content;
+
+          // Retry once on 409 SHA conflict with fresh remote state
+          if (putRes.status === 409) {
+            const { baseData: retryBase, sha: retrySha } = await fetchPrimaryState();
+            updatedData = buildUpdatedData(retryBase, Date.now());
+            cacheData = updatedData;
+            lastCacheTime = updatedData.updatedAt;
+            const retryResult = await commitToPrimary(updatedData, retrySha);
+            putRes = retryResult.putRes;
+            finalBase64 = retryResult.base64Content;
+          }
 
           if (putRes.ok) {
             commitConfirmed = true;
@@ -433,43 +492,50 @@ export default async function handler(req, res) {
           console.error('Primary GitHub commit exception:', commitErr);
         }
 
-        // Dual-Repo Mirroring: Asynchronously sync to mirror repo in background
-        (async () => {
-          try {
-            const mirrorGet = await fetch(`https://api.github.com/repos/${GITHUB_MIRROR_REPO}/contents/${GITHUB_FILE_PATH}`, {
-              headers: {
-                'User-Agent': 'CheapReels-App',
-                'Authorization': `token ${GITHUB_TOKEN}`,
-                'Accept': 'application/vnd.github.v3+json'
+        // Dual-Repo Mirroring: Await with 3s timeout so Vercel doesn't kill it mid-flight
+        if (commitConfirmed && finalBase64) {
+          const mirrorSyncPromise = (async () => {
+            try {
+              const mirrorGet = await fetch(`https://api.github.com/repos/${GITHUB_MIRROR_REPO}/contents/${GITHUB_FILE_PATH}`, {
+                headers: {
+                  'User-Agent': 'CheapReels-App',
+                  'Authorization': `token ${GITHUB_TOKEN}`,
+                  'Accept': 'application/vnd.github.v3+json'
+                }
+              });
+              let mirrorSha = null;
+              if (mirrorGet.ok) {
+                const mJson = await mirrorGet.json();
+                mirrorSha = mJson.sha;
               }
-            });
-            let mirrorSha = null;
-            if (mirrorGet.ok) {
-              const mJson = await mirrorGet.json();
-              mirrorSha = mJson.sha;
+              await fetch(`https://api.github.com/repos/${GITHUB_MIRROR_REPO}/contents/${GITHUB_FILE_PATH}`, {
+                method: 'PUT',
+                headers: {
+                  'User-Agent': 'CheapReels-App',
+                  'Authorization': `token ${GITHUB_TOKEN}`,
+                  'Content-Type': 'application/json',
+                  'Accept': 'application/vnd.github.v3+json'
+                },
+                body: JSON.stringify({
+                  message: `Universal mirror sync [skip ci]`,
+                  content: finalBase64,
+                  ...(mirrorSha ? { sha: mirrorSha } : {})
+                })
+              });
+            } catch (mErr) {
+              console.warn('Mirror repo sync notice:', mErr);
             }
-            await fetch(`https://api.github.com/repos/${GITHUB_MIRROR_REPO}/contents/${GITHUB_FILE_PATH}`, {
-              method: 'PUT',
-              headers: {
-                'User-Agent': 'CheapReels-App',
-                'Authorization': `token ${GITHUB_TOKEN}`,
-                'Content-Type': 'application/json',
-                'Accept': 'application/vnd.github.v3+json'
-              },
-              body: JSON.stringify({
-                message: `Universal mirror sync [skip ci]`,
-                content: base64Content,
-                ...(mirrorSha ? { sha: mirrorSha } : {})
-              })
-            });
-          } catch (mErr) {
-            console.warn('Mirror repo sync notice:', mErr);
-          }
-        })();
+          })();
+
+          await Promise.race([
+            mirrorSyncPromise,
+            new Promise((resolve) => setTimeout(resolve, 3000))
+          ]);
+        }
       }
 
-      // If this was an explicit admin modification and the database commit failed, report failure!
-      if (isAdmin && (attemptsAdminConfig || attemptsAdminBundles) && GITHUB_TOKEN && !commitConfirmed) {
+      // If this was an admin or order commit and the database commit failed, report 502!
+      if (shouldCommitToGit && GITHUB_TOKEN && !commitConfirmed) {
         return res.status(502).json({
           success: false,
           error: `Central Database write failed: ${commitError || 'Connection error'}. Changes were not saved permanently.`
@@ -480,7 +546,7 @@ export default async function handler(req, res) {
         success: true,
         message: 'Saved to Central Database and synchronized across all devices!',
         updatedAt: updatedData.updatedAt,
-        data: updatedData
+        data: sanitizeResponseData(updatedData, isAdmin)
       });
     } catch (err) {
       console.error('Error in POST /api/sync:', err);

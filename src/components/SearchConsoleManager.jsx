@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { 
   Globe, Search, CheckCircle2, Copy, Check, ExternalLink, RefreshCw, 
   FileText, ShieldCheck, Zap, AlertCircle, ArrowRight, Share2, Layers,
-  Bot, Calendar, Database, Eye, Terminal, Send, CheckCircle, TrendingUp
+  Bot, Calendar, Database, Eye, Terminal, Send, CheckCircle, TrendingUp, BookOpen
 } from 'lucide-react';
 import { submitUrlsToIndexNow, INDEXNOW_KEY, PRIMARY_HOST } from '../utils/indexNow';
 import { TOPICAL_AUTHORITY_CLUSTERS, EDITORIAL_CALENDAR_90_DAYS, HIGH_VALUE_KEYWORD_MATRIX } from '../data/seoContentEngine';

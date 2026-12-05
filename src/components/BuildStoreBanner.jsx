@@ -1,7 +1,9 @@
 import React from 'react';
 import { MessageCircle, Sparkles, CheckCircle2, ArrowRight, Smartphone, Zap, ShieldCheck } from 'lucide-react';
+import { isInternationalVisitor } from '../utils/geoPricing';
 
 export default function BuildStoreBanner({ whatsappNumber }) {
+  const isIntl = isInternationalVisitor();
   const digits = (whatsappNumber || '7017324978').replace(/[^0-9]/g, '');
   const cleanNumber = digits.length === 10 ? `91${digits}` : (digits || '917017324978');
   const phoneDisplay = cleanNumber.startsWith('91') && cleanNumber.length === 12 ? `+91 ${cleanNumber.slice(2)}` : `+${cleanNumber}`;
@@ -21,7 +23,7 @@ export default function BuildStoreBanner({ whatsappNumber }) {
         <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
           
           {/* Left: Content & Badges */}
-          <div className="flex-1 text-center lg:text-left">
+          <div className="flex-1 text-center lg:text-start">
             
             {/* Top Pill */}
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-400/20 border border-amber-400/40 rounded-full text-[11px] sm:text-xs font-black text-amber-300 uppercase tracking-wider mb-3.5 shadow-xs">
@@ -39,7 +41,7 @@ export default function BuildStoreBanner({ whatsappNumber }) {
 
             {/* Description */}
             <p className="mt-3 text-xs sm:text-sm text-slate-300 font-medium max-w-2xl leading-relaxed">
-              Launch your own high-earning reels &amp; digital products store! Get 100% automated UPI QR payments, 
+              Launch your own high-earning reels &amp; digital products store! Get 100% automated {isIntl ? 'PayPal & card' : 'UPI QR'} payments, 
               complete Admin Panel, pre-loaded 120+ viral HD reels bundles, and instant Google Drive cloud delivery.
             </p>
 
@@ -47,7 +49,7 @@ export default function BuildStoreBanner({ whatsappNumber }) {
             <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-2.5 sm:gap-3 text-xs text-slate-200 font-bold">
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/10">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Instant Direct UPI QR</span>
+                <span>{isIntl ? 'Instant Global Checkout' : 'Instant Direct UPI QR'}</span>
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/10">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -76,8 +78,8 @@ export default function BuildStoreBanner({ whatsappNumber }) {
               <div className="w-7 h-7 rounded-full bg-white flex items-center justify-center shrink-0 shadow-xs">
                 <MessageCircle className="w-4 h-4 text-emerald-600 fill-emerald-600" />
               </div>
-              <span>WhatsApp: {phoneDisplay}</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <span>{isIntl ? 'Chat on WhatsApp' : `WhatsApp: ${phoneDisplay}`}</span>
+              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 rtl:rotate-180 transition-transform" />
             </a>
 
             <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-400 font-semibold">

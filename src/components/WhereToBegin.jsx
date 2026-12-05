@@ -1,26 +1,27 @@
 import React from 'react';
-import { Compass, CreditCard, Download, Rocket } from 'lucide-react';
+import { Sparkles, CreditCard, Download, Rocket } from 'lucide-react';
 import { isInternationalVisitor } from '../utils/geoPricing';
+import { t } from '../utils/i18n';
 
 export default function WhereToBegin() {
   const isIntl = isInternationalVisitor();
   const steps = [
     {
       num: '1',
-      icon: Compass,
+      icon: Sparkles,
       iconColor: 'text-indigo-600',
       bgColor: 'bg-indigo-50 border-indigo-200',
-      title: 'Choose Your Niche',
-      desc: 'Browse through 50+ curated viral bundles including Fitness, Luxury, AI, Motivation, Cars & more.'
+      title: t('step1Head'),
+      desc: t('step1Text')
     },
     {
       num: '2',
       icon: CreditCard,
       iconColor: 'text-blue-600',
       bgColor: 'bg-blue-50 border-blue-200',
-      title: 'Easy 1-Click Payment',
+      title: t('step2Head'),
       desc: isIntl 
-        ? 'Pay securely via PayPal or Cards with zero extra fees.'
+        ? t('step2Text')
         : 'Pay securely using PhonePe, Google Pay, Paytm, UPI QR, or Cards with zero extra fees.'
     },
     {
@@ -28,8 +29,8 @@ export default function WhereToBegin() {
       icon: Download,
       iconColor: 'text-emerald-600',
       bgColor: 'bg-emerald-50 border-emerald-200',
-      title: 'Instant Drive Link',
-      desc: 'Get your official Google Drive download folder instantly on screen and WhatsApp right after checkout.'
+      title: t('step3Head'),
+      desc: t('step3Text')
     },
     {
       num: '4',
@@ -47,10 +48,10 @@ export default function WhereToBegin() {
         
         {/* Header */}
         <h2 className="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight mb-2">
-          How It Works
+          {t('howItWorksTitle')}
         </h2>
         <p className="text-xs sm:text-sm text-slate-800 max-w-xl mx-auto mb-10 font-semibold">
-          Get your ready-to-post HD reels bundles in 4 simple steps.
+          {t('howItWorksSubtitle')}
         </p>
 
         {/* 4 Cards Grid */}

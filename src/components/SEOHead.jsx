@@ -8,7 +8,17 @@ import {
   getFAQPageSchema, 
   getHowToSchema 
 } from '../utils/seoStructuredData';
-import { isInternationalVisitor, getBundleUsdPrice } from '../utils/geoPricing';
+import { isInternationalVisitor, getUserCurrency, getBundleUsdPrice, getBundleLocalPrice } from '../utils/geoPricing';
+
+function localizeInrText(text, currency) {
+  if (!text || !text.includes('₹')) return text;
+  return text.replace(/₹\s*(\d+)/g, (_, numStr) => {
+    const inr = Number(numStr);
+    if (inr === 99) return currency.format(currency.gtaPrice);
+    if (inr >= 299) return currency.format(currency.maxPrice);
+    return currency.format(getBundleLocalPrice({ price: inr }, currency.code));
+  });
+}
 
 export default function SEOHead({ 
   config = {}, 
@@ -22,17 +32,18 @@ export default function SEOHead({
     if (typeof document === 'undefined') return;
 
     const isIntl = isInternationalVisitor();
-    const minStartingPrice = isIntl ? '$10 USD' : '₹49';
+    const currency = getUserCurrency();
+    const minStartingPrice = isIntl ? currency.format(currency.minPrice) : '₹49';
 
     // 1. Determine Dynamic Title & Description
     let pageTitle = config.seoTitle || `Cheap Reels | 2,50,000+ Ready-to-Post HD Reels Bundles starting @ ${minStartingPrice}`;
     if (isIntl && pageTitle.includes('₹')) {
-      pageTitle = pageTitle.replace(/₹\s*\d+/g, '$10 USD').replace(/₹/g, '$');
+      pageTitle = localizeInrText(pageTitle, currency);
     }
 
     let pageDescription = config.seoDescription || 'Download 2,50,000+ ready-to-post 1080p Full HD watermark-free vertical reels bundles across 130+ viral niches. Instant Google Drive cloud link access at flat 95% OFF!';
     if (isIntl && pageDescription.includes('₹')) {
-      pageDescription = pageDescription.replace(/₹\s*\d+/g, '$10 USD').replace(/₹/g, '$');
+      pageDescription = localizeInrText(pageDescription, currency);
     }
 
     let canonicalPath = '/';
@@ -77,7 +88,10 @@ export default function SEOHead({
 
     setMetaTag('meta[name="description"]', 'name', 'description', pageDescription);
     setMetaTag('meta[name="keywords"]', 'name', 'keywords', config.seoKeywords || 'reels bundle, viral reels, instagram reels pack, motivation reels, ai fitness reels, cheap reels download, watermark free reels 1080p, shorts bundle');
-    setMetaTag('meta[name="robots"]', 'name', 'robots', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
+    const robotsContent = (searchQuery && searchQuery.trim() && !activeBundle)
+      ? 'noindex, follow'
+      : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+    setMetaTag('meta[name="robots"]', 'name', 'robots', robotsContent);
     setMetaTag('meta[name="google-site-verification"]', 'name', 'google-site-verification', '52iB3jq7O_eOpTnutctWvgYo0yqXIIKMWIpZDpVwyZw');
 
     // Canonical Link

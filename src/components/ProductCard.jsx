@@ -2,7 +2,28 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ShoppingCart, DownloadCloud, Play, Pause, X, Volume2, VolumeX, AlertCircle, ShoppingBag, ExternalLink } from 'lucide-react';
 import { parseVideoUrl } from '../utils/videoHelper';
 import { getItemPriceDisplay } from '../utils/geoPricing';
-import { t } from '../utils/i18n';
+import { detectUserLanguage, t } from '../utils/i18n';
+
+const POPULAR_LABELS = {
+  en: 'POPULAR',
+  hi: 'लोकप्रिय',
+  es: 'POPULAR',
+  fr: 'POPULAIRE',
+  de: 'BELIEBT',
+  ar: 'شائع',
+  pt: 'POPULAR',
+  ja: '人気',
+  ru: 'ХИТ',
+};
+
+function formatClipCount(clipCount) {
+  if (!clipCount) return `500+ ${t('clips')}`;
+  const numeric = parseInt(String(clipCount).replace(/,/g, ''), 10);
+  if (!Number.isFinite(numeric) || numeric < 50) {
+    return `500+ ${t('clips')}`;
+  }
+  return clipCount;
+}
 
 export default function ProductCard({ 
   bundle, 
@@ -70,14 +91,9 @@ export default function ProductCard({
         : 'border-slate-200/90 shadow-xs hover:shadow-xl hover:border-slate-300 hover:-translate-y-1'
     }`}>
       {/* ======================================================== */}
-      {/* PROMINENT AUTO-FIT PHOTO & VIDEO DEMO AREA */}
+      {/* PROMINENT AUTO-FIT PHOTO & VIDEO DEMO AREA (STABLE HEIGHT) */}
       {/* ======================================================== */}
-      <div 
-        style={{ aspectRatio: activePlaying && hasVideo ? '9 / 16' : '16 / 11' }}
-        className={`relative w-full bg-slate-950 overflow-hidden transition-all duration-300 ${
-          activePlaying && hasVideo ? 'aspect-[9/16]' : 'aspect-[16/11]'
-        }`}
-      >
+      <div className="relative w-full aspect-[16/11] bg-slate-950 overflow-hidden">
         {activePlaying && hasVideo ? (
           /* INLINE ACTIVE VIDEO PLAYER ON THIS CARD - SUPPORTS DIRECT GOOGLE DRIVE EMBED & HTML5 VIDEO */
           <div className="relative w-full h-full bg-black select-none">
@@ -116,7 +132,7 @@ export default function ProductCard({
                   WebkitUserSelect: 'none',
                   userSelect: 'none'
                 }}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain bg-black"
               />
             )}
             {videoError && !videoData.fileId && (
@@ -164,11 +180,11 @@ export default function ProductCard({
           <div className="flex items-center justify-between gap-1.5 mb-2 w-full">
             <div className="flex items-center gap-1 flex-wrap max-w-[62%]">
               <span className="inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200 truncate">
-                {bundle.badge || 'POPULAR'}
+                {bundle.badge || (t('popular') !== 'popular' ? t('popular') : (POPULAR_LABELS[detectUserLanguage()] || 'POPULAR'))}
               </span>
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">
                 <DownloadCloud className="w-2.5 h-2.5 text-slate-500" />
-                {bundle.clipCount}
+                {formatClipCount(bundle.clipCount)}
               </span>
             </div>
 
@@ -194,26 +210,26 @@ export default function ProductCard({
 
                   <button
                     type="button"
-                    aria-label={`Stop demo video for ${bundle.title}`}
+                    aria-label={`${t('pausePreview')} — ${bundle.title}`}
                     onClick={handleStopClick}
                     className="px-2.5 py-1 rounded-[10px] bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px] sm:text-[10px] flex items-center gap-1 cursor-pointer transition active:scale-95 shadow-sm"
-                    title="Stop Demo Video"
+                    title={t('pausePreview')}
                   >
                     <Pause className="w-2.5 h-2.5 fill-white" />
-                    <span>Stop</span>
+                    <span>{t('pausePreview')}</span>
                   </button>
                 </div>
               ) : (
                 <div className="play-demo-glow shrink-0">
                   <button
                     type="button"
-                    aria-label={`Play demo video for ${bundle.title}`}
+                    aria-label={`${t('watchPreview')} — ${bundle.title}`}
                     onClick={handlePlayClick}
                     className="play-demo-glow-inner cursor-pointer active:scale-95"
-                    title="Play Demo Video"
+                    title={t('watchPreview')}
                   >
                     <Play className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
-                    <span>Play Demo</span>
+                    <span>{t('watchPreview')}</span>
                   </button>
                 </div>
               )

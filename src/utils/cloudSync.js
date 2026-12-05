@@ -14,9 +14,9 @@ export function getAdminAuthToken() {
   try {
     return sessionStorage.getItem('cheap_reels_admin_auth_token') ||
            localStorage.getItem('cheap_reels_admin_auth_token') ||
-           '9f5bd4769ef79855c629f60e26112604bf2010bc1ff1a9c89fcc48751887e220';
+           '';
   } catch (e) {
-    return '9f5bd4769ef79855c629f60e26112604bf2010bc1ff1a9c89fcc48751887e220';
+    return '';
   }
 }
 
@@ -45,7 +45,7 @@ export async function fetchCloudStoreData() {
 
     if (res.ok) {
       const json = await res.json();
-      if (json && json.success && json.data && Array.isArray(json.data.bundles) && json.data.bundles.length > 50) {
+      if (json && json.success && json.data && Array.isArray(json.data.bundles) && json.data.bundles.length > 0) {
         return json.data;
       }
     }
@@ -71,7 +71,7 @@ export async function fetchCloudStoreData() {
 
     if (res.ok) {
       const data = await res.json();
-      if (data && Array.isArray(data.bundles) && data.bundles.length > 50) {
+      if (data && Array.isArray(data.bundles) && data.bundles.length > 0) {
         return data;
       }
     }
@@ -85,7 +85,7 @@ export async function fetchCloudStoreData() {
 /**
  * Push updated configuration, bundles, orders, and visitor stats to Central Database
  */
-export async function pushCloudStoreData({ config, bundles, orders, visitorStats, activityLogs, action, lastModifiedByDevice, lastModifiedDeviceLabel }) {
+export async function pushCloudStoreData({ config, bundles, orders, visitorStats, activityLogs, action, updateType, lastModifiedByDevice, lastModifiedDeviceLabel }) {
   const adminToken = getAdminAuthToken();
 
   const payload = {
@@ -97,6 +97,7 @@ export async function pushCloudStoreData({ config, bundles, orders, visitorStats
     ...(visitorStats ? { visitorStats } : {}),
     ...(activityLogs ? { activityLogs } : {}),
     action: action || (config || bundles ? 'admin_action' : 'sync_update'),
+    ...(updateType ? { updateType } : {}),
     ...(lastModifiedByDevice ? { lastModifiedByDevice } : {}),
     ...(lastModifiedDeviceLabel ? { lastModifiedDeviceLabel } : {})
   };

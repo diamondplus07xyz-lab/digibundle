@@ -5,7 +5,8 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import BrandLogo from './BrandLogo';
-import { getBundleUsdPrice } from '../utils/geoPricing';
+import { getBundleUsdPrice, isGtaItem, isInternationalVisitor } from '../utils/geoPricing';
+import { detectUserLanguage } from '../utils/i18n';
 
 export default function OrderSuccessModal({ order: initialOrder, onClose, config = {} }) {
   const [currentOrder, setCurrentOrder] = useState(initialOrder);
@@ -79,7 +80,10 @@ export default function OrderSuccessModal({ order: initialOrder, onClose, config
     setTimeout(() => setCopiedOrderId(false), 2000);
   };
 
-  const formattedDate = new Date(currentOrder.date || Date.now()).toLocaleString('en-IN', {
+  const isIntl = isInternationalVisitor();
+  const userLang = detectUserLanguage();
+  const dateLocale = isIntl ? (userLang && userLang !== 'en' ? userLang : 'en-US') : 'en-IN';
+  const formattedDate = new Date(currentOrder.date || Date.now()).toLocaleString(dateLocale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -179,10 +183,13 @@ export default function OrderSuccessModal({ order: initialOrder, onClose, config
               <span className="font-bold text-slate-200">
                 {(() => {
                   const num = String(currentOrder.whatsapp || '').trim();
+                  if (!num) return 'N/A';
                   if (num.startsWith('+')) return num;
                   const digits = num.replace(/\D/g, '');
-                  if (digits.length === 10) return `+91 ${digits}`;
-                  return digits ? `+${digits}` : 'N/A';
+                  if (!digits) return 'N/A';
+                  const isIntlOrder = isIntl || currentOrder.gateway === 'PayPal' || Boolean(currentOrder.usdAmount);
+                  if (!isIntlOrder && digits.length === 10) return `+91 ${digits}`;
+                  return `+${digits}`;
                 })()}
               </span>
             </div>
@@ -322,10 +329,7 @@ export default function OrderSuccessModal({ order: initialOrder, onClose, config
             </h4>
             <div className="space-y-2">
               {currentOrder.items.map((item, idx) => {
-                const isGta = String(item.id || '').includes('gta') || 
-                              String(item.title || '').toLowerCase().includes('gta') || 
-                              String(item.id || '') === 'bundle-127' ||
-                              String(item.id || '') === 'special-offer-banner';
+                const isGta = isGtaItem(item);
                 return (
                   <div key={idx} className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3 flex items-center justify-between text-xs gap-3">
                     <div className="min-w-0">

@@ -12,7 +12,11 @@ export function calculateCartPricing(items = []) {
     };
   }
 
-  const subtotal = items.reduce((acc, it) => acc + (Number(it.price) || 0), 0);
+  const subtotal = items.reduce((acc, it) => {
+    const clampedPrice = Math.min(299, Math.max(49, Number(it?.price) || 49));
+    const quantity = Math.max(1, Number(it?.quantity) || 1);
+    return acc + clampedPrice * quantity;
+  }, 0);
   let discount = 0;
   let comboBadge = '';
   let nextTierMessage = '';

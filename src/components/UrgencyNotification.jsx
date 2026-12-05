@@ -1,6 +1,19 @@
 import React, { useMemo } from 'react';
 import { CheckCircle } from 'lucide-react';
 import { getItemPriceDisplay } from '../utils/geoPricing';
+import { detectUserLanguage, t } from '../utils/i18n';
+
+const PAID_LABELS = {
+  en: 'Paid',
+  hi: 'भुगतान किया',
+  es: 'Pagado',
+  fr: 'Payé',
+  de: 'Bezahlt',
+  ar: 'مدفوع',
+  pt: 'Pago',
+  ja: '支払済',
+  ru: 'Оплачено',
+};
 
 export default function UrgencyNotification({ 
   orders = [], 
@@ -122,7 +135,7 @@ export default function UrgencyNotification({
         const matchBundle = bundles.find(b => b.id === item.id);
         return {
           id: o.id || `order-${idx}`,
-          buyerName: o.name || 'Verified Customer',
+          buyerName: o.name || t('verifiedBuyer'),
           city: o.city || 'India',
           bundleTitle: item.title || matchBundle?.title || 'Viral Reels Bundle',
           thumbnail: item.thumbnail || matchBundle?.thumbnail || '/logo.png',
@@ -180,11 +193,11 @@ export default function UrgencyNotification({
                     e.target.src = "/logo.png";
                   }}
                 />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-emerald-500 rounded-full border border-white" />
+                <span className="absolute top-1 end-1 w-2 h-2 bg-emerald-500 rounded-full border border-white" />
               </div>
 
               {/* Information */}
-              <div className="flex-1 min-w-0 pr-0.5">
+              <div className="flex-1 min-w-0 pe-0.5">
                 <div className="flex items-center justify-between gap-1 leading-none mb-0.5">
                   <span className="font-black text-[11px] sm:text-xs text-slate-900 truncate">
                     {purchase.buyerName}
@@ -205,10 +218,11 @@ export default function UrgencyNotification({
                       title: purchase.bundleTitle,
                       price: purchase.price
                     }).formattedPrice;
+                    const paidLabel = t('paid') !== 'paid' ? t('paid') : (PAID_LABELS[detectUserLanguage()] || 'Paid');
                     return (
                       <span className="inline-flex items-center text-emerald-800 bg-emerald-50 border border-emerald-200/90 px-1.5 py-0.5 rounded font-black">
-                        <CheckCircle className="w-2.5 h-2.5 text-emerald-600 mr-0.5 shrink-0 inline" />
-                        {displayPrice} Paid
+                        <CheckCircle className="w-2.5 h-2.5 text-emerald-600 me-0.5 shrink-0 inline" />
+                        {displayPrice} {paidLabel}
                       </span>
                     );
                   })()}

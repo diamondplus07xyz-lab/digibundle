@@ -32,17 +32,17 @@ export default function SpecialOfferBanner({ offer, onClaimOffer }) {
   );
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-2">
+    <section id="special-offer" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-4 pb-2">
       <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-slate-950 border-2 border-amber-400 shadow-2xl text-white p-3.5 sm:p-6 lg:p-8">
         
         {/* Decorative background glow accents */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 w-96 h-96 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 end-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 start-1/3 w-96 h-96 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-3.5 sm:gap-6 lg:gap-8">
           
           {/* Left: Auto-Fit Photo (Compact on Mobile, Large on Desktop) */}
-          <div className="w-full lg:w-[420px] xl:w-[460px] h-36 sm:h-56 lg:h-80 bg-slate-900 rounded-xl sm:rounded-2xl overflow-hidden flex items-center justify-center shrink-0 border border-amber-400/30 shadow-2xl relative group">
+          <div className="w-full lg:w-[420px] xl:w-[460px] h-44 sm:h-56 lg:h-80 bg-slate-900 rounded-xl sm:rounded-2xl overflow-hidden flex items-center justify-center shrink-0 border border-amber-400/30 shadow-2xl relative group">
             {/* Ambient blurred backdrop so letterbox areas fill seamlessly (Desktop only for instant mobile LCP) */}
             <img
               src={desktopImgSrc}
@@ -54,8 +54,8 @@ export default function SpecialOfferBanner({ offer, onClaimOffer }) {
               height={360}
               className="hidden sm:block absolute inset-0 w-full h-full object-cover blur-lg scale-125 opacity-50 pointer-events-none"
             />
-            {/* Foreground image - 100% visible, sharp, no text covering */}
-            <picture className="relative z-10 flex items-center justify-center max-w-full max-h-full">
+            {/* Foreground image - 100% visible, sharp, never cropped top/bottom */}
+            <picture className="relative z-10 w-full h-full flex items-center justify-center p-1">
               <source media="(max-width: 640px)" srcSet={mobileImgSrc} type="image/webp" />
               <source srcSet={desktopImgSrc} type="image/webp" />
               <img
@@ -66,13 +66,13 @@ export default function SpecialOfferBanner({ offer, onClaimOffer }) {
                 fetchPriority="high"
                 loading="eager"
                 decoding="async"
-                className="max-w-full max-h-full w-auto h-auto object-contain group-hover:scale-105 transition-transform duration-300 drop-shadow-md"
+                className="max-w-full max-h-full w-auto h-full object-contain group-hover:scale-105 transition-transform duration-300 drop-shadow-md"
               />
             </picture>
           </div>
 
           {/* Right/Middle: Title, Subtitle, Multiple Drive Links Indicator & Timer */}
-          <div className="w-full flex-1 text-center lg:text-left space-y-2 sm:space-y-3">
+          <div className="w-full flex-1 text-center lg:text-start space-y-2 sm:space-y-3">
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-1.5 sm:gap-2">
               <span className="inline-flex items-center px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-rose-600 text-white shadow-sm">
                 {`${t('specialOfferBadge')} — ${gtaPriceFormatted} ${t('only')}`}
@@ -139,9 +139,9 @@ export default function SpecialOfferBanner({ offer, onClaimOffer }) {
                 })}
                 className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-7 py-2.5 sm:py-3.5 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500 hover:brightness-110 active:scale-95 text-slate-950 font-black text-xs sm:text-sm rounded-xl sm:rounded-2xl shadow-xl shadow-amber-500/30 transition-all cursor-pointer shrink-0"
               >
-                <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-slate-950" />
+                <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-slate-950 shrink-0" />
                 <span>{t('claimOfferNow')}</span>
-                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 rtl:rotate-180" />
               </button>
             </div>
           </div>

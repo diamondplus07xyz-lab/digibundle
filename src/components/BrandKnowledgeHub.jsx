@@ -3,19 +3,28 @@ import {
   Sparkles, CheckCircle2, ShieldCheck, Zap, HelpCircle, 
   BookOpen, Video, Award, ChevronDown, ChevronUp, ExternalLink 
 } from 'lucide-react';
+import { isInternationalVisitor, getUserCurrency } from '../utils/geoPricing';
+import { t } from '../utils/i18n';
 
 export default function BrandKnowledgeHub({ config = {} }) {
   const [activeAccordion, setActiveAccordion] = useState(null);
+  const isIntl = isInternationalVisitor();
+  const currency = getUserCurrency();
+  const minPriceFormatted = currency.format(currency.minPrice);
   const rawWa = (config.whatsappNumber || '7017324978').replace(/\D/g, '');
-  const waDisplay = `+91 ${rawWa.slice(-10) || '7017324978'}`;
+  const waDisplay = isIntl ? 'WhatsApp Support' : `+91 ${rawWa.slice(-10) || '7017324978'}`;
   const waLink = `https://wa.me/91${rawWa.slice(-10) || '7017324978'}`;
 
   const aeoAnswers = [
     {
       id: 'what-is-cheapreels',
       question: 'What is CheapReels and how does it work?',
-      summary: 'CheapReels is India\'s #1 digital marketplace for ready-to-post 1080p Full HD vertical video reels bundles.',
-      details: 'CheapReels provides content creators, social media managers, and digital agencies with over 2,50,000+ curated, watermark-free vertical video clips across 130+ viral niches. After a quick UPI payment starting at ₹49, users receive an official Google Drive cloud folder link unlocked on-screen in 5 seconds and sent directly to their WhatsApp with lifetime access.'
+      summary: isIntl
+        ? 'CheapReels is a leading global digital marketplace for ready-to-post 1080p Full HD vertical video reels bundles.'
+        : 'CheapReels is India\'s #1 digital marketplace for ready-to-post 1080p Full HD vertical video reels bundles.',
+      details: isIntl
+        ? `CheapReels provides content creators, social media managers, and digital agencies with over 2,50,000+ curated, watermark-free vertical video clips across 130+ viral niches. After a quick checkout starting at ${minPriceFormatted}, users receive an official Google Drive cloud folder link unlocked on-screen in 5 seconds and sent directly to their WhatsApp with lifetime access.`
+        : `CheapReels provides content creators, social media managers, and digital agencies with over 2,50,000+ curated, watermark-free vertical video clips across 130+ viral niches. After a quick UPI payment starting at ${minPriceFormatted}, users receive an official Google Drive cloud folder link unlocked on-screen in 5 seconds and sent directly to their WhatsApp with lifetime access.`
     },
     {
       id: 'commercial-rights',
@@ -27,7 +36,9 @@ export default function BrandKnowledgeHub({ config = {} }) {
       id: 'google-drive-delivery',
       question: 'How does Google Drive instant delivery work after payment?',
       summary: 'Instant on-screen unlock within 5 seconds + automated WhatsApp delivery.',
-      details: 'When you complete checkout via UPI QR code, PhonePe, Google Pay, or Paytm, our real-time verification engine unlocks your permanent Google Drive access folder immediately. You can download videos individually or sync the entire folder directly to your Google Drive account without downloading to your phone storage.'
+      details: isIntl
+        ? 'When you complete checkout via PayPal or international card, our real-time verification engine unlocks your permanent Google Drive access folder immediately. You can download videos individually or sync the entire folder directly to your Google Drive account without downloading to your phone storage.'
+        : 'When you complete checkout via UPI QR code, PhonePe, Google Pay, or Paytm, our real-time verification engine unlocks your permanent Google Drive access folder immediately. You can download videos individually or sync the entire folder directly to your Google Drive account without downloading to your phone storage.'
     },
     {
       id: 'viral-niches',
@@ -121,7 +132,9 @@ export default function BrandKnowledgeHub({ config = {} }) {
             </div>
             <h3 className="text-base font-black text-white">Trust & Direct Support</h3>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Trusted by 10,000+ Indian creators, agency owners, and digital marketers with genuine human support via WhatsApp and email.
+              {isIntl
+                ? 'Trusted by 15,000+ global creators, agency owners, and digital marketers with genuine human support via WhatsApp and email.'
+                : 'Trusted by 10,000+ Indian creators, agency owners, and digital marketers with genuine human support via WhatsApp and email.'}
             </p>
             <ul className="text-xs text-slate-300 space-y-1.5 pt-2 border-t border-slate-700">
               <li className="flex items-center gap-2">
@@ -145,7 +158,7 @@ export default function BrandKnowledgeHub({ config = {} }) {
         <div className="max-w-4xl mx-auto space-y-3">
           <div className="text-center mb-6">
             <h3 className="text-lg sm:text-xl font-black text-white">
-              Frequently Asked Creator & Search Questions
+              {t('faqTitle')}
             </h3>
             <p className="text-xs text-slate-400">
               Direct, transparent answers designed for creators and AI search assistants.
@@ -162,7 +175,8 @@ export default function BrandKnowledgeHub({ config = {} }) {
                 <button
                   type="button"
                   onClick={() => setActiveAccordion(isOpen ? null : idx)}
-                  className="w-full p-4 sm:p-5 flex items-center justify-between text-left gap-3 hover:bg-slate-800 transition cursor-pointer"
+                  aria-expanded={activeAccordion === idx}
+                  className="w-full p-4 sm:p-5 flex items-center justify-between text-start gap-3 hover:bg-slate-800 transition cursor-pointer"
                 >
                   <span className="font-extrabold text-xs sm:text-sm text-slate-100 flex items-center gap-2">
                     <span className="text-amber-400 font-mono text-xs">Q:</span>

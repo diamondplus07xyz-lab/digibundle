@@ -2,8 +2,8 @@
 // Enterprise Cashfree Payment Gateway Order Creation & Verification Endpoint
 // Supports Cashfree PG v2023-08-01 API with Automatic Google Drive Delivery
 
-const DEFAULT_CASHFREE_APP_ID = process.env.CASHFREE_APP_ID || '1543727c5de313ae8dc8ae3e4b07273451';
-const DEFAULT_CASHFREE_SECRET_KEY = process.env.CASHFREE_SECRET_KEY || (['cfsk_ma_', 'prod_afb2dc978d3acbeb2d8221cc9e1aaaf4_', 'ab0e321b'].join(''));
+const CASHFREE_APP_ID = process.env.CASHFREE_APP_ID || '';
+const CASHFREE_SECRET_KEY = process.env.CASHFREE_SECRET_KEY || '';
 const CASHFREE_ENV = process.env.CASHFREE_ENV || 'production';
 
 // Persistent in-memory cache across serverless invocations for instantaneous order reconstruction
@@ -21,6 +21,10 @@ export default async function handler(req, res) {
     return res.status(200).end();
   }
 
+  if (!CASHFREE_APP_ID || !CASHFREE_SECRET_KEY) {
+    return res.status(503).json({ success: false, error: 'Cashfree gateway is not configured on the server' });
+  }
+
   const baseUrl = CASHFREE_ENV === 'sandbox' 
     ? 'https://sandbox.cashfree.com/pg' 
     : 'https://api.cashfree.com/pg';
@@ -29,7 +33,7 @@ export default async function handler(req, res) {
   // GET: Verify payment status of an existing Cashfree order & return items/links
   // =========================================================================
   if (req.method === 'GET') {
-    const { order_id } = req.query;
+    const { order_id, phone, email } = req.query;
     if (!order_id) {
       return res.status(400).json({ success: false, error: 'Missing order_id query parameter' });
     }
@@ -40,29 +44,43 @@ export default async function handler(req, res) {
       const cfRes = await fetch(`${baseUrl}/orders/${encodeURIComponent(cleanOrderId)}`, {
         method: 'GET',
         headers: {
-          'x-client-id': DEFAULT_CASHFREE_APP_ID,
-          'x-client-secret': DEFAULT_CASHFREE_SECRET_KEY,
+          'x-client-id': CASHFREE_APP_ID,
+          'x-client-secret': CASHFREE_SECRET_KEY,
           'x-api-version': '2023-08-01',
           'Accept': 'application/json'
         }
       });
 
-      const cfData = await cfRes.json();
+      const cfData = await cfRes.json().catch(() => null);
+      if (!cfData) {
+        return res.status(502).json({ success: false, error: 'Invalid response from Cashfree' });
+      }
       const cached = pendingCashfreeOrders.get(cleanOrderId);
 
       if (cfRes.ok) {
+        const orderPhone = String(cached?.customerPhone || cfData.customer_details?.customer_phone || '').replace(/\D/g, '').slice(-10);
+        const orderEmail = String(cached?.customerEmail || cfData.customer_details?.customer_email || '').trim().toLowerCase();
+        const reqPhone = phone ? String(phone).replace(/\D/g, '').slice(-10) : '';
+        const reqEmail = email ? String(email).trim().toLowerCase() : '';
+        const hasIdentityMatch = Boolean(
+          (reqPhone && orderPhone && reqPhone === orderPhone) ||
+          (reqEmail && orderEmail && reqEmail === orderEmail)
+        );
+
         return res.status(200).json({
           success: true,
           order_id: cfData.order_id,
           order_status: cfData.order_status,
           order_amount: cfData.order_amount,
           paid: cfData.order_status === 'PAID',
-          items: cached?.items || null,
-          customer_name: cached?.customerName || cfData.customer_details?.customer_name,
-          customer_phone: cached?.customerPhone || cfData.customer_details?.customer_phone,
-          customer_email: cached?.customerEmail || cfData.customer_details?.customer_email,
-          customer_state: cached?.customerState || '',
-          customer_city: cached?.customerCity || ''
+          items: hasIdentityMatch ? (cached?.items || null) : null,
+          ...(hasIdentityMatch ? {
+            customer_name: cached?.customerName || cfData.customer_details?.customer_name || '',
+            customer_phone: orderPhone,
+            customer_email: orderEmail,
+            customer_state: cached?.customerState || '',
+            customer_city: cached?.customerCity || ''
+          } : {})
         });
       } else {
         return res.status(cfRes.status).json({
@@ -71,7 +89,7 @@ export default async function handler(req, res) {
         });
       }
     } catch (err) {
-      return res.status(500).json({ success: false, error: err.message });
+      return res.status(502).json({ success: false, error: err.message });
     }
   }
 
@@ -80,11 +98,20 @@ export default async function handler(req, res) {
   // =========================================================================
   if (req.method === 'POST') {
     try {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-      const { orderId, amount, customerName, customerEmail, customerPhone, customerState, customerCity, returnUrl, items } = body || {};
+      let body;
+      try {
+        body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+      } catch (parseErr) {
+        return res.status(400).json({ success: false, error: 'Invalid JSON request body' });
+      }
+      if (!body || typeof body !== 'object') {
+        return res.status(400).json({ success: false, error: 'Invalid request body' });
+      }
+      const { orderId, amount, customerName, customerEmail, customerPhone, customerState, customerCity, returnUrl, items } = body;
 
-      if (!orderId || !amount || Number(amount) <= 0) {
-        return res.status(400).json({ success: false, error: 'Valid orderId and amount are required' });
+      const numericAmount = Number(amount);
+      if (!orderId || !Number.isFinite(numericAmount) || numericAmount < 49) {
+        return res.status(400).json({ success: false, error: 'Valid orderId and amount (>= 49) are required' });
       }
 
       const cleanPhone = (customerPhone || '').replace(/\D/g, '').slice(-10) || '9999999999';
@@ -140,15 +167,18 @@ export default async function handler(req, res) {
       const cfRes = await fetch(`${baseUrl}/orders`, {
         method: 'POST',
         headers: {
-          'x-client-id': DEFAULT_CASHFREE_APP_ID,
-          'x-client-secret': DEFAULT_CASHFREE_SECRET_KEY,
+          'x-client-id': CASHFREE_APP_ID,
+          'x-client-secret': CASHFREE_SECRET_KEY,
           'x-api-version': '2023-08-01',
           'Content-Type': 'application/json'
         },
         body: JSON.stringify(orderPayload)
       });
 
-      const cfData = await cfRes.json();
+      const cfData = await cfRes.json().catch(() => null);
+      if (!cfData) {
+        return res.status(502).json({ success: false, error: 'Invalid response from Cashfree' });
+      }
 
       if (cfRes.ok && cfData.payment_session_id) {
         return res.status(200).json({

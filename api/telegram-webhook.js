@@ -5,13 +5,13 @@
 import fs from 'fs';
 import path from 'path';
 
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '9148128408:AAFIGvvKsbxLv1QYcp39HKAADSKQsZG6j0A';
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const AUTHORIZED_ADMIN_IDS = new Set(['5151255259']);
 const TELEGRAM_API_BASE = `https://api.telegram.org/bot${BOT_TOKEN}`;
 
 // GitHub Central Database Config
 const GITHUB_PRIMARY_REPO = 'diamondplus07xyz-lab/cheapreels';
-const GITHUB_TOKEN = process.env.GITHUB_TOKEN || (['ghp', '_CSAFo7DVo2QB5pU', 'yrJxWcKOgyHDcBj24KzPz'].join(''));
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 
 const escapeHtml = (str) => {
   if (!str || typeof str !== 'string') return '';
@@ -38,25 +38,49 @@ async function callTelegram(method, payload) {
   }
 }
 
-// Helper: Read Central Store Config
+// Helper: Read Central Store Config (LIVE GitHub FIRST, local disk ONLY as fallback)
 async function getStoreData() {
-  try {
-    // 1. Try reading local file in serverless runtime
-    const localPath = path.join(process.cwd(), 'public', 'data', 'store_config.json');
-    if (fs.existsSync(localPath)) {
-      const content = fs.readFileSync(localPath, 'utf8');
-      return JSON.parse(content);
-    }
-  } catch (e) {}
+  // 1. Fetch LIVE store_config.json from GitHub API first
+  if (GITHUB_TOKEN) {
+    try {
+      const apiRes = await fetch(`https://api.github.com/repos/${GITHUB_PRIMARY_REPO}/contents/public/data/store_config.json`, {
+        headers: {
+          'Authorization': `token ${GITHUB_TOKEN}`,
+          'Accept': 'application/vnd.github.v3+json',
+          'User-Agent': 'CheapReels-TelegramAdmin/1.0'
+        },
+        cache: 'no-store'
+      });
+      if (apiRes.ok) {
+        const meta = await apiRes.json();
+        if (meta && meta.content) {
+          const decoded = Buffer.from(meta.content, 'base64').toString('utf8');
+          return JSON.parse(decoded);
+        }
+      }
+    } catch (e) {}
+  }
 
-  // 2. Fetch from GitHub directly
+  // 2. Fallback to raw.githubusercontent.com
   try {
-    const ghRes = await fetch(`https://raw.githubusercontent.com/${GITHUB_PRIMARY_REPO}/main/public/data/store_config.json`, {
-      headers: { 'Authorization': `token ${GITHUB_TOKEN}`, 'Accept': 'application/json' },
+    const ghRes = await fetch(`https://raw.githubusercontent.com/${GITHUB_PRIMARY_REPO}/main/public/data/store_config.json?t=${Date.now()}`, {
+      headers: {
+        ...(GITHUB_TOKEN ? { 'Authorization': `token ${GITHUB_TOKEN}` } : {}),
+        'Accept': 'application/json'
+      },
       cache: 'no-store'
     });
     if (ghRes.ok) {
       return await ghRes.json();
+    }
+  } catch (e) {}
+
+  // 3. Last-resort fallback: local file in serverless runtime
+  try {
+    const localPath = path.join(process.cwd(), 'public', 'data', 'store_config.json');
+    if (fs.existsSync(localPath)) {
+      const content = fs.readFileSync(localPath, 'utf8');
+      return JSON.parse(content);
     }
   } catch (e) {}
 
@@ -251,7 +275,7 @@ function renderOrdersList(storeData, page = 1) {
 }
 
 function renderGatewaysSwitchboard(storeData) {
-  const config = storeData || {};
+  const config = storeData?.config || {};
   const mode = config.gatewayMode || 'multiple';
   const enabled = Array.isArray(config.enabledGateways) ? config.enabledGateways : ['cashfree', 'paypal', 'upi_qr'];
   
@@ -288,16 +312,16 @@ function renderGatewaysSwitchboard(storeData) {
 }
 
 function renderAnnouncementControl(storeData) {
-  const ann = storeData?.announcement || {};
+  const ann = storeData?.config?.announcement || {};
   const isEnabled = !!ann.enabled;
 
   const text = [
     `📢 <b>WEBSITE TOP ANNOUNCEMENT BANNER</b>`,
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
     `<b>Status:</b> ${isEnabled ? '🟢 ACTIVE (Visible on Website)' : '⚪ DISABLED (Hidden)'}`,
-    `<b>Badge:</b> <code>${ann.badge || '🔥 SALE'}</code>`,
-    `<b>Text:</b> <i>"${ann.text || 'Get 2,50,000+ Ready-to-Post Reels'}"</i>`,
-    `<b>Link:</b> <code>${ann.link || 'https://www.cheapreels.in/'}</code>`,
+    `<b>Badge:</b> <code>${escapeHtml(ann.badge || '🔥 SALE')}</code>`,
+    `<b>Text:</b> <i>"${escapeHtml(ann.text || 'Get 2,50,000+ Ready-to-Post Reels')}"</i>`,
+    `<b>Link:</b> <code>${escapeHtml(ann.link || 'https://www.cheapreels.in/')}</code>`,
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`
   ].join('\n');
 
@@ -345,25 +369,50 @@ function renderTrafficDashboard(storeData) {
 // -------------------------------------------------------------
 
 export default async function handler(req, res) {
-  // Allow only POST from Telegram
-  if (req.method !== 'POST') {
-    return res.status(200).json({ ok: true, message: 'CheapReels Telegram Webhook Active' });
-  }
+  try {
+    // Allow only POST from Telegram
+    if (req.method !== 'POST') {
+      return res.status(200).json({ ok: true, message: 'CheapReels Telegram Webhook Active' });
+    }
 
-  const update = req.body || {};
-  const msg = update.message;
-  const callbackQuery = update.callback_query;
+    // Verify Telegram webhook secret token if configured
+    const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    if (webhookSecret) {
+      const incomingSecret = req.headers['x-telegram-bot-api-secret-token'];
+      if (incomingSecret !== webhookSecret) {
+        return res.status(401).json({ ok: false, error: 'Unauthorized webhook secret' });
+      }
+    }
 
-  // 1. Authenticate Sender Identity
-  const fromUser = msg?.from || callbackQuery?.from;
-  const fromId = fromUser ? String(fromUser.id) : '';
+    const update = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) || {};
+    const msg = update.message;
+    const callbackQuery = update.callback_query;
 
-  if (!fromId || !AUTHORIZED_ADMIN_IDS.has(fromId)) {
-    console.warn(`[SECURITY REJECTION] Unauthorized Telegram ID: ${fromId}`);
-    return res.status(200).json({ ok: true, notice: 'Access denied' });
-  }
+    // 1. Authenticate Sender Identity
+    const fromUser = msg?.from || callbackQuery?.from;
+    const fromId = fromUser ? String(fromUser.id) : '';
 
-  const storeData = await getStoreData();
+    if (!fromId || !AUTHORIZED_ADMIN_IDS.has(fromId)) {
+      console.warn(`[SECURITY REJECTION] Unauthorized Telegram ID: ${fromId}`);
+      return res.status(200).json({ ok: true, notice: 'Access denied' });
+    }
+
+    const storeData = await getStoreData();
+    if (!storeData) {
+      if (callbackQuery) {
+        await callTelegram('answerCallbackQuery', {
+          callback_query_id: callbackQuery.id,
+          text: 'Store database temporarily unavailable',
+          show_alert: true
+        });
+      } else if (msg?.chat?.id) {
+        await callTelegram('sendMessage', {
+          chat_id: msg.chat.id,
+          text: '⚠️ Store database is temporarily unavailable. Please try again.'
+        });
+      }
+      return res.status(200).json({ ok: false, error: 'Store data unavailable' });
+    }
 
   // -----------------------------------------------------------
   // A. HANDLE INLINE BUTTON CLICKS (CALLBACK QUERIES)
@@ -432,14 +481,15 @@ export default async function handler(req, res) {
     // ROUTE: Toggle Specific Gateway
     if (data.startsWith('gw:toggle:')) {
       const gwId = data.split(':')[2];
-      const currentList = Array.isArray(storeData.enabledGateways) ? [...storeData.enabledGateways] : ['cashfree', 'paypal', 'upi_qr'];
+      storeData.config = storeData.config || {};
+      const currentList = Array.isArray(storeData.config.enabledGateways) ? [...storeData.config.enabledGateways] : ['cashfree', 'paypal', 'upi_qr'];
       let updatedList = [];
       if (currentList.includes(gwId)) {
         updatedList = currentList.filter(g => g !== gwId);
       } else {
         updatedList = [...currentList, gwId];
       }
-      storeData.enabledGateways = updatedList;
+      storeData.config.enabledGateways = updatedList;
       await saveStoreData(storeData, `Telegram Admin: Toggled gateway ${gwId} [skip ci]`);
       
       const { text, keyboard } = renderGatewaysSwitchboard(storeData);
@@ -468,9 +518,10 @@ export default async function handler(req, res) {
 
     // ROUTE: Toggle Announcement Banner
     if (data === 'banner:toggle') {
-      storeData.announcement = storeData.announcement || {};
-      storeData.announcement.enabled = !storeData.announcement.enabled;
-      await saveStoreData(storeData, `Telegram Admin: Toggled announcement banner to ${storeData.announcement.enabled} [skip ci]`);
+      storeData.config = storeData.config || {};
+      storeData.config.announcement = storeData.config.announcement || {};
+      storeData.config.announcement.enabled = !storeData.config.announcement.enabled;
+      await saveStoreData(storeData, `Telegram Admin: Toggled announcement banner to ${storeData.config.announcement.enabled} [skip ci]`);
 
       const { text, keyboard } = renderAnnouncementControl(storeData);
       await callTelegram('editMessageText', {
@@ -559,5 +610,9 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   }
 
-  return res.status(200).json({ ok: true });
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error('Telegram webhook handler error:', err);
+    return res.status(500).json({ ok: false, error: 'Internal server error' });
+  }
 }

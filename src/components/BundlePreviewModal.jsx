@@ -1,14 +1,27 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Play, Pause, CheckCircle, FolderOpen, Zap, Volume2, VolumeX, ExternalLink, Sparkles, Film, VideoOff } from 'lucide-react';
 import { parseVideoUrl } from '../utils/videoHelper';
-import { getItemPriceDisplay, isInternationalVisitor } from '../utils/geoPricing';
+import { getItemPriceDisplay, isInternationalVisitor, getUserCurrency } from '../utils/geoPricing';
+import { t } from '../utils/i18n';
 
 export default function BundlePreviewModal({ bundle, onClose, onBuyNow }) {
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
   const videoRef = useRef(null);
   const isIntl = isInternationalVisitor();
-  const priceInfo = bundle ? getItemPriceDisplay(bundle) : { formattedPrice: '₹49', formattedOriginalPrice: '₹499' };
+  const currency = getUserCurrency();
+  const priceInfo = bundle
+    ? getItemPriceDisplay(bundle)
+    : { formattedPrice: currency.format(currency.minPrice), formattedOriginalPrice: currency.format(currency.minPrice * 10) };
+
+  useEffect(() => {
+    if (!bundle) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [bundle, onClose]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -32,18 +45,25 @@ export default function BundlePreviewModal({ bundle, onClose, onBuyNow }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
-      <div className="relative w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row max-h-[92vh]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="bundle-preview-title"
+        className="relative w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-3xl overflow-hidden shadow-2xl flex flex-col md:flex-row max-h-[92vh]"
+      >
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 z-30 p-2 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white transition shadow-lg"
-          title="Close Modal"
+          aria-label={t('close')}
+          className="absolute top-4 end-4 z-30 p-2 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white transition shadow-lg cursor-pointer"
+          title={t('close')}
         >
           <X className="w-5 h-5" />
         </button>
 
         {/* Mobile Player Mockup */}
-        <div className="w-full md:w-5/12 bg-slate-950 p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-800 relative">
+        <div className="w-full md:w-5/12 bg-slate-950 p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-e border-slate-800 relative">
           <div className="w-[200px] h-[370px] sm:w-[220px] sm:h-[410px] rounded-[36px] border-4 border-slate-700 bg-black relative overflow-hidden shadow-2xl flex flex-col justify-between">
             {/* Phone notch */}
             <div className="absolute top-2 left-1/2 -translate-x-1/2 w-20 h-4 bg-slate-800 rounded-full z-20" />
@@ -154,18 +174,18 @@ export default function BundlePreviewModal({ bundle, onClose, onBuyNow }) {
         </div>
 
         {/* Modal Right Side: Details & Buy */}
-        <div className="w-full md:w-7/12 p-6 flex flex-col justify-between overflow-y-auto">
+        <div className="w-full md:w-7/12 p-6 flex flex-col justify-between overflow-y-auto text-start">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-2">
               <span className="text-[11px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 px-2.5 py-1 rounded-md border border-indigo-500/30">
                 {bundle.clipCount}
               </span>
               <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                Instant Google Drive Delivery
+                {t('driveUnlocked')}
               </span>
             </div>
 
-            <h2 className="text-xl sm:text-2xl font-black text-white mb-2 leading-tight">
+            <h2 id="bundle-preview-title" className="text-xl sm:text-2xl font-black text-white mb-2 leading-tight">
               {bundle.title}
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 mb-4">
@@ -222,6 +242,7 @@ export default function BundlePreviewModal({ bundle, onClose, onBuyNow }) {
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onBuyNow(bundle);
@@ -229,7 +250,7 @@ export default function BundlePreviewModal({ bundle, onClose, onBuyNow }) {
               className="px-6 py-3.5 bg-gradient-to-r from-indigo-500 via-purple-600 to-pink-600 hover:from-indigo-400 hover:to-pink-500 text-white rounded-xl font-black text-sm shadow-xl shadow-indigo-600/30 flex items-center gap-2 transition hover:scale-105 active:scale-95 cursor-pointer"
             >
               <Zap className="w-4 h-4 fill-white" />
-              <span>Buy ({priceInfo.formattedPrice})</span>
+              <span>{t('buyNow')} ({priceInfo.formattedPrice})</span>
             </button>
           </div>
         </div>

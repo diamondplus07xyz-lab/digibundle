@@ -4,6 +4,8 @@
  * (Organization, WebSite, Product, Offer, BreadcrumbList, FAQPage, HowTo)
  */
 
+import { isInternationalVisitor, getUserCurrency, getUserCountry, getBundleLocalPrice } from './geoPricing';
+
 export const PRIMARY_DOMAIN = 'https://www.cheapreels.in';
 
 export function getOrganizationSchema(config = {}) {
@@ -40,8 +42,7 @@ export function getOrganizationSchema(config = {}) {
     'sameAs': [
       'https://www.instagram.com/cheapreels_in?gwpx=dHoyeXJqdGdudTVj',
       'https://www.youtube.com'
-    ],
-    'priceRange': '₹49 - ₹299'
+    ]
   };
 }
 
@@ -72,8 +73,11 @@ export function getWebSiteSchema(config = {}) {
 export function getProductSchema(bundle, config = {}) {
   if (!bundle) return null;
   const storeName = config.storeName || 'Cheap Reels';
-  const price = bundle.price || 39;
-  const originalPrice = bundle.originalPrice || 799;
+  const isIntl = isInternationalVisitor();
+  const currency = getUserCurrency();
+  const priceCurrency = isIntl ? currency.code : 'INR';
+  const price = isIntl ? getBundleLocalPrice(bundle, currency.code) : (bundle.price || 49);
+  const applicableCountry = isIntl ? getUserCountry() : 'IN';
 
   const rawThumb = bundle.thumbnail || `${PRIMARY_DOMAIN}/brand-icon.png`;
   const absoluteThumb = rawThumb.startsWith('http') ? rawThumb : `${PRIMARY_DOMAIN}${rawThumb.startsWith('/') ? '' : '/'}${rawThumb}`;
@@ -96,7 +100,7 @@ export function getProductSchema(bundle, config = {}) {
     'offers': {
       '@type': 'Offer',
       'url': `${PRIMARY_DOMAIN}/bundle/${bundle.id}`,
-      'priceCurrency': 'INR',
+      'priceCurrency': priceCurrency,
       'price': price,
       'priceValidUntil': '2027-12-31',
       'itemCondition': 'https://schema.org/NewCondition',
@@ -107,7 +111,7 @@ export function getProductSchema(bundle, config = {}) {
       },
       'hasMerchantReturnPolicy': {
         '@type': 'MerchantReturnPolicy',
-        'applicableCountry': 'IN',
+        'applicableCountry': applicableCountry,
         'returnPolicyCategory': 'https://schema.org/MerchantReturnFiniteReturnWindow',
         'merchantReturnDays': 7,
         'returnMethod': 'https://schema.org/ReturnByMail',

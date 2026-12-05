@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
 import { Plus, Minus, HelpCircle } from 'lucide-react';
+import { isInternationalVisitor } from '../utils/geoPricing';
+import { t } from '../utils/i18n';
 
 export default function FAQSection() {
   const [openIdx, setOpenIdx] = useState(null);
+  const isIntl = isInternationalVisitor();
 
   const faqs = [
     {
       q: 'Cheap Reels — what is it?',
-      a: 'Cheap Reels is India\'s #1 digital store for ready-to-post 1080p Full HD vertical reels bundles. We provide 2,50,000+ vertical videos across 130+ viral niches with direct Google Drive access at flat 95% discount.'
+      a: isIntl
+        ? 'Cheap Reels is a leading global digital store for ready-to-post 1080p Full HD vertical reels bundles. We provide 2,50,000+ vertical videos across 130+ viral niches with direct Google Drive access at flat 95% discount.'
+        : 'Cheap Reels is India\'s #1 digital store for ready-to-post 1080p Full HD vertical reels bundles. We provide 2,50,000+ vertical videos across 130+ viral niches with direct Google Drive access at flat 95% discount.'
     },
     {
       q: 'What kinds of Reels bundles can I buy here?',
@@ -19,7 +24,9 @@ export default function FAQSection() {
     },
     {
       q: 'How and when do I get my Google Drive link?',
-      a: 'Immediately after completing your payment via UPI QR, Cashfree, or PayPal (International), your official Google Drive download folder is unlocked on your screen in 5 seconds and also sent to your WhatsApp number.'
+      a: isIntl
+        ? 'Immediately after completing your payment via PayPal or international card, your official Google Drive download folder is unlocked on your screen in 5 seconds and also sent to your WhatsApp number.'
+        : 'Immediately after completing your payment via UPI QR, Cashfree, or PayPal (International), your official Google Drive download folder is unlocked on your screen in 5 seconds and also sent to your WhatsApp number.'
     },
     {
       q: 'Do I get lifetime access and future updates?',
@@ -42,7 +49,7 @@ export default function FAQSection() {
             <span>Got Questions?</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight">
-            Frequently Asked Questions
+            {t('faqTitle')}
           </h2>
           <p className="text-xs sm:text-sm text-slate-800 font-semibold mt-1">
             Everything you need to know about our reels bundles and instant delivery.
@@ -61,9 +68,9 @@ export default function FAQSection() {
                 <button
                   type="button"
                   onClick={() => setOpenIdx(isOpen ? null : idx)}
-                  aria-expanded={isOpen}
+                  aria-expanded={openIdx === idx}
                   aria-label={`Toggle answer for: ${faq.q}`}
-                  className="w-full flex items-center justify-between text-left gap-3 group focus:outline-none"
+                  className="w-full flex items-center justify-between text-start gap-3 group focus:outline-none"
                 >
                   <span className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-rose-600 transition-colors leading-snug">
                     {faq.q}

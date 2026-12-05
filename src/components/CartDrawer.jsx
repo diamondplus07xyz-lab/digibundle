@@ -1,10 +1,19 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, Trash2, ShoppingBag, ArrowRight, Sparkles, Tag, CheckCircle } from 'lucide-react';
 import { calculateCartPricing } from '../utils/pricing';
 import { getItemPriceDisplay, calculateLocalTotal, getUserCurrency, isInternationalVisitor } from '../utils/geoPricing';
 import { t } from '../utils/i18n';
 
 export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, onProceedToCheckout }) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const { subtotal, discount, finalTotal, comboBadge, nextTierMessage, itemsCount } = calculateCartPricing(cartItems);
@@ -12,17 +21,26 @@ export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, o
   const currency = getUserCurrency();
   const localTotal = calculateLocalTotal(cartItems);
   const formattedLocalTotal = currency.format(localTotal);
+  const localSubtotal = cartItems.reduce((sum, item) => sum + getItemPriceDisplay(item).price, 0);
+  const localDiscount = Math.max(0, Number((localSubtotal - localTotal).toFixed(2)));
+  const formattedLocalSubtotal = currency.format(localSubtotal);
+  const formattedLocalDiscount = currency.format(localDiscount);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('yourCart') || 'Shopping Cart'}
+      className="fixed inset-0 z-50 overflow-hidden"
+    >
       {/* Backdrop */}
       <div 
         onClick={onClose}
         className="absolute inset-0 bg-black/70 backdrop-blur-xs transition-opacity"
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-white border-l border-slate-200 shadow-2xl flex flex-col justify-between">
+      <div className="fixed inset-y-0 end-0 max-w-full w-full justify-end flex pointer-events-none">
+        <div className="pointer-events-auto w-full max-w-md bg-white border-s border-slate-200 shadow-2xl flex flex-col justify-between">
           
           {/* Header - Clean */}
           <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
@@ -32,6 +50,7 @@ export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, o
             </div>
             <button
               onClick={onClose}
+              aria-label="Close cart"
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -69,9 +88,9 @@ export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, o
                 </button>
               </div>
             ) : (
-              cartItems.map((item) => (
+              cartItems.map((item, idx) => (
                 <div
-                  key={item.id}
+                  key={`${item.id}-${idx}`}
                   className="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex gap-3 items-center justify-between"
                 >
                   <img
@@ -113,22 +132,24 @@ export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, o
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between items-center text-slate-600 font-bold">
                   <span>{t('subtotal')} ({itemsCount})</span>
-                  <span>{isIntl ? formattedLocalTotal : `₹${subtotal}`}</span>
+                  <span>{isIntl ? formattedLocalSubtotal : `₹${subtotal}`}</span>
                 </div>
-                {discount > 0 && !isIntl && (
+                {cartItems.length >= 2 && (isIntl ? localDiscount > 0 : discount > 0) && (
                   <div className="flex justify-between items-center text-emerald-600 font-bold">
                     <span className="flex items-center gap-1">
                       <Tag className="w-3.5 h-3.5" />
                       Combo Discount
                     </span>
-                    <span>-₹{discount}</span>
+                    <span>-{isIntl ? formattedLocalDiscount : `₹${discount}`}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-baseline pt-1 border-t border-slate-200 text-sm">
                   <span className="text-xs font-black text-slate-900 uppercase">{t('totalPayable')}</span>
                   <div className="flex items-baseline gap-2">
-                    {discount > 0 && !isIntl && (
-                      <span className="text-xs text-slate-400 line-through">₹{subtotal}</span>
+                    {cartItems.length >= 2 && (isIntl ? localDiscount > 0 : discount > 0) && (
+                      <span className="text-xs text-slate-400 line-through">
+                        {isIntl ? formattedLocalSubtotal : `₹${subtotal}`}
+                      </span>
                     )}
                     {isIntl ? (
                       <span className="text-xl font-black text-sky-700 font-mono">{formattedLocalTotal}</span>
@@ -144,7 +165,7 @@ export default function CartDrawer({ isOpen, onClose, cartItems, onRemoveItem, o
                 className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-105 active:scale-98 text-slate-950 font-black rounded-xl text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>{t('proceedToCheckout')}</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </button>
             </div>
           )}

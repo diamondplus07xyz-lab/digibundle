@@ -11,11 +11,14 @@ export default function Hero({ onClaimMegaDeal, onScrollToCatalog, masterVaultTh
   const masterOriginalFormatted = currency.format(currency.masterOriginal);
   const masterDiscount = Math.round(((currency.masterOriginal - currency.masterPrice) / currency.masterOriginal) * 100);
 
-  const isDefaultVault = !masterVaultThumbnail || masterVaultThumbnail.includes('sheru-bhai-mega-reels-bundle-ad');
-  const vaultImg = isDefaultVault ? "/special-offer.webp" : masterVaultThumbnail;
+  const isDefaultVault =
+    !masterVaultThumbnail ||
+    masterVaultThumbnail.includes('sheru-bhai') ||
+    masterVaultThumbnail.includes('special-offer');
+  const vaultImg = isDefaultVault ? null : masterVaultThumbnail;
   const rawSupport = (config?.whatsappNumber || '7017324978').replace(/\D/g, '');
   const tenDigit = rawSupport.slice(-10) || '7017324978';
-  const supportPhone = `+91 ${tenDigit}`;
+  const supportPhone = isIntl ? 'WhatsApp Support' : `+91 ${tenDigit}`;
   const whatsappUrl = `https://wa.me/91${tenDigit}`;
 
   return (
@@ -24,7 +27,7 @@ export default function Hero({ onClaimMegaDeal, onScrollToCatalog, masterVaultTh
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           
           {/* Left Column - Hero Headline & Bullet Points */}
-          <div className="lg:col-span-7 text-left">
+          <div className="lg:col-span-7 text-start">
             
             {/* Top clean pill badge */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-950 border border-slate-800 text-xs font-bold text-white mb-5 shadow-xs">
@@ -83,7 +86,7 @@ export default function Hero({ onClaimMegaDeal, onScrollToCatalog, masterVaultTh
               >
                 <ShoppingBag className="w-4 h-4 text-amber-400 shrink-0" />
                 <span className="whitespace-normal">{t('getMasterPack')} ({masterPriceFormatted})</span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
+                <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" />
               </button>
 
               <button
@@ -101,44 +104,68 @@ export default function Hero({ onClaimMegaDeal, onScrollToCatalog, masterVaultTh
           <div className="lg:col-span-5">
             <div className="bg-white rounded-3xl p-5 sm:p-7 text-slate-900 shadow-xl border border-slate-200 relative">
               
-              {/* Clean Photo Container: No text covering the image */}
-              <div className="w-full h-52 sm:h-60 bg-slate-950 rounded-2xl overflow-hidden mb-4 border border-slate-200 flex items-center justify-center relative">
-                <img
-                  src={vaultImg}
-                  alt=""
-                  aria-hidden="true"
-                  loading="lazy"
-                  decoding="async"
-                  width={480}
-                  height={360}
-                  className="hidden sm:block absolute inset-0 w-full h-full object-cover blur-md scale-125 opacity-40 pointer-events-none"
-                />
-                <img
-                  src={vaultImg}
-                  alt="All-In-One Master Reels Vault"
-                  loading="lazy"
-                  decoding="async"
-                  width={480}
-                  height={360}
-                  className="relative max-w-full max-h-full object-contain z-10 transition-transform duration-300 hover:scale-105"
-                />
+              {/* Clean Photo Container: Never render conflicting ₹99 special-offer.webp on Master Vault */}
+              <div className="w-full h-52 sm:h-60 bg-slate-950 rounded-2xl overflow-hidden mb-4 border border-amber-400/30 flex items-center justify-center relative">
+                {vaultImg ? (
+                  <>
+                    <img
+                      src={vaultImg}
+                      alt=""
+                      aria-hidden="true"
+                      loading="lazy"
+                      decoding="async"
+                      width={480}
+                      height={360}
+                      className="hidden sm:block absolute inset-0 w-full h-full object-cover blur-md scale-125 opacity-40 pointer-events-none"
+                    />
+                    <img
+                      src={vaultImg}
+                      alt={t('bestsellerVault')}
+                      loading="lazy"
+                      decoding="async"
+                      width={480}
+                      height={360}
+                      className="relative max-w-full max-h-full object-contain z-10 transition-transform duration-300 hover:scale-105"
+                    />
+                  </>
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950/80 flex flex-col items-center justify-center p-5 text-center relative">
+                    <div className="absolute -top-10 -end-10 w-36 h-36 bg-amber-500/20 rounded-full blur-2xl pointer-events-none" />
+                    <div className="absolute -bottom-10 -start-10 w-36 h-36 bg-orange-500/20 rounded-full blur-2xl pointer-events-none" />
+                    <div className="relative z-10 flex flex-col items-center gap-2">
+                      <span className="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase tracking-widest">
+                        {t('bestsellerVault')}
+                      </span>
+                      <div className="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 bg-clip-text text-transparent">
+                        2,00,000+
+                      </div>
+                      <p className="text-xs sm:text-sm font-bold text-slate-200">
+                        {t('hdVerticalVideo')} · {t('noWatermark')}
+                      </p>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                        <Download className="w-3.5 h-3.5" />
+                        {t('instantCloudAccess')}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Title & Info Below Photo (Never on top) */}
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between gap-2 mb-2">
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
-                  BESTSELLER BUNDLE
+                  {t('bestsellerVault')}
                 </span>
-                <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                  <Download className="w-3.5 h-3.5 text-blue-600" /> Instant Drive Link
+                <span className="text-xs font-bold text-slate-500 flex items-center gap-1 shrink-0">
+                  <Download className="w-3.5 h-3.5 text-blue-600" /> {t('instantCloudAccess')}
                 </span>
               </div>
 
-              <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight mb-1">
-                All-In-One Master Reels Vault
+              <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight mb-1 text-start">
+                {t('bestsellerVault')}
               </h2>
-              <p className="text-xs text-slate-700 mb-4 leading-relaxed font-medium">
-                Get full unlocked access to <strong className="text-slate-950 font-black">2,00,000+ vertical videos</strong> across all viral niches with lifetime Google Drive updates.
+              <p className="text-xs text-slate-700 mb-4 leading-relaxed font-medium text-start">
+                {t('heroBadge')} · {t('lifetimeAccess')}
               </p>
 
               {/* Price comparison box */}
@@ -165,9 +192,9 @@ export default function Hero({ onClaimMegaDeal, onScrollToCatalog, masterVaultTh
                 aria-label={`${t('getMasterPack')} (${masterPriceFormatted})`}
                 className="w-full py-3 px-5 bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-105 active:scale-95 text-slate-950 font-black rounded-xl text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
               >
-                <ShoppingBag className="w-4 h-4 fill-slate-950" />
+                <ShoppingBag className="w-4 h-4 fill-slate-950 shrink-0" />
                 <span>{t('getMasterPack')} ({masterPriceFormatted})</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" />
               </button>
 
             </div>

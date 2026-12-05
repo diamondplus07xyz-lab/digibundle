@@ -17,6 +17,17 @@ export default function CountryLanguageSelector({ isOpen, onClose }) {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const filteredCountries = COUNTRY_PROFILES.filter(c => 
@@ -59,8 +70,14 @@ export default function CountryLanguageSelector({ isOpen, onClose }) {
   const currentLangObj = SUPPORTED_LANGUAGES.find(l => l.code === selectedLang) || SUPPORTED_LANGUAGES[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fadeIn"
+      onClick={onClose}
+    >
       <div 
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('switchCountry')}
         className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh] animate-scaleUp text-slate-900"
         onClick={(e) => e.stopPropagation()}
       >
@@ -115,13 +132,13 @@ export default function CountryLanguageSelector({ isOpen, onClose }) {
         {/* Search Bar */}
         <div className="p-4 border-b border-slate-100 bg-slate-50/50">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={activeTab === 'country' ? 'Search country or currency (e.g. USA, Euro, GBP)...' : 'Search language (e.g. Spanish, Hindi)...'}
-              className="w-full pl-9 pr-4 py-2 bg-white rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+              className="w-full ps-9 pe-4 py-2 bg-white rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
             />
           </div>
         </div>
@@ -136,7 +153,7 @@ export default function CountryLanguageSelector({ isOpen, onClose }) {
                 <button
                   key={c.code}
                   onClick={() => handleSelectCountry(c.code)}
-                  className={`w-full flex items-center justify-between p-3 rounded-2xl border transition text-left cursor-pointer ${
+                  className={`w-full flex items-center justify-between p-3 rounded-2xl border transition text-start cursor-pointer ${
                     isSelected 
                       ? 'bg-indigo-50/70 border-indigo-200 shadow-xs' 
                       : 'bg-white hover:bg-slate-50 border-slate-100 hover:border-slate-200'
@@ -171,7 +188,7 @@ export default function CountryLanguageSelector({ isOpen, onClose }) {
                 <button
                   key={l.code}
                   onClick={() => handleSelectLanguage(l.code)}
-                  className={`w-full flex items-center justify-between p-3 rounded-2xl border transition text-left cursor-pointer ${
+                  className={`w-full flex items-center justify-between p-3 rounded-2xl border transition text-start cursor-pointer ${
                     isSelected 
                       ? 'bg-indigo-50/70 border-indigo-200 shadow-xs' 
                       : 'bg-white hover:bg-slate-50 border-slate-100 hover:border-slate-200'

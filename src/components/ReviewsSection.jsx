@@ -65,10 +65,12 @@ export default function ReviewsSection() {
             <span>Customer Feedback</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight mb-2">
-            Loved By Over 15,000+ Creators
+            {t('reviewsTitle')}
           </h2>
           <p className="text-xs sm:text-sm text-slate-700 font-semibold max-w-xl mx-auto">
-            See what Indian video creators and digital marketers say about Cheap Reels.
+            {isIntl
+              ? 'See what global video creators and digital marketers say about Cheap Reels.'
+              : 'See what Indian video creators and digital marketers say about Cheap Reels.'}
           </p>
         </div>
 
@@ -93,8 +95,8 @@ export default function ReviewsSection() {
                 </p>
               </div>
 
-              {/* Author */}
-              <div className="flex items-center gap-3 pt-4 border-t border-slate-100">
+                {/* Author */}
+              <div className="flex items-center gap-3 pt-4 border-t border-slate-100 text-start">
                 <div className={`w-10 h-10 rounded-full ${rev.badgeBg} flex items-center justify-center font-black text-xs shrink-0`}>
                   {rev.avatar}
                 </div>
@@ -103,7 +105,7 @@ export default function ReviewsSection() {
                     {rev.name}
                   </h3>
                   <p className="text-[11px] text-slate-600 font-medium">
-                    {rev.role} • {rev.city}
+                    {t('verifiedBuyer')} • {rev.city}
                   </p>
                 </div>
               </div>

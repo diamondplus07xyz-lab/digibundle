@@ -131,14 +131,22 @@ export default async function handler(req, res) {
       if (driveRes.statusCode === 301 || driveRes.statusCode === 302 || driveRes.statusCode === 303 || driveRes.statusCode === 307) {
         const nextLocation = driveRes.headers.location;
         if (nextLocation) {
-          const resolvedNext = nextLocation.startsWith('http') ? nextLocation : new URL(nextLocation, targetUrl).href;
+          driveRes.resume();
+          let resolvedNext;
+          try {
+            resolvedNext = new URL(nextLocation, targetUrl).href;
+          } catch (urlErr) {
+            if (!res.headersSent) {
+              res.status(502).json({ error: 'Invalid redirect URL from upstream' });
+            }
+            return;
+          }
           return getStream(resolvedNext, rangeHeader, hops + 1);
         }
       }
 
-      // Relay status code (200 or 206 Partial Content)
-      const statusCode = driveRes.statusCode === 206 ? 206 : 200;
-      res.statusCode = statusCode;
+      // Preserve upstream HTTP status code (200, 206, 403, 404, 429, etc.)
+      res.statusCode = driveRes.statusCode || 200;
 
       // Set headers for smooth video playback
       res.setHeader('Content-Type', driveRes.headers['content-type'] || 'video/mp4');
@@ -172,6 +180,12 @@ export default async function handler(req, res) {
       console.error('Request error:', err);
       if (!res.headersSent) {
         res.status(500).json({ error: 'Failed to retrieve media stream' });
+      }
+    });
+
+    req.on('close', () => {
+      if (!driveReq.destroyed) {
+        driveReq.destroy();
       }
     });
 

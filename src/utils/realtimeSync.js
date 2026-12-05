@@ -288,8 +288,20 @@ class RealtimeSyncManager {
     this.notifyStatusChange();
 
     // 1. Instant local zero-latency broadcast to all open tabs/windows
+    const payloadMap = {
+      BUNDLES_UPDATED: bundles,
+      CONFIG_UPDATED: config,
+      ORDERS_UPDATED: orders,
+      LOGS_UPDATED: activityLogs,
+      VISITORS_UPDATED: visitorStats
+    };
     if (updateType) {
-      this.broadcastLocally(updateType, { config, bundles, orders, visitorStats, activityLogs });
+      const targetPayload = updateType in payloadMap
+        ? payloadMap[updateType]
+        : { config, bundles, orders, visitorStats, activityLogs };
+      if (targetPayload !== undefined) {
+        this.broadcastLocally(updateType, targetPayload);
+      }
     } else {
       if (bundles) this.broadcastLocally('BUNDLES_UPDATED', bundles);
       if (config) this.broadcastLocally('CONFIG_UPDATED', config);
@@ -307,6 +319,7 @@ class RealtimeSyncManager {
         visitorStats,
         activityLogs,
         action,
+        ...(updateType ? { updateType } : {}),
         lastModifiedByDevice: this.deviceId,
         lastModifiedDeviceLabel: this.deviceInfo.label,
         updatedAt: timestamp

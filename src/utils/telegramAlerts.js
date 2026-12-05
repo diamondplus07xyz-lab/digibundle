@@ -8,7 +8,7 @@
  * Runs asynchronously via fetch with zero main-thread blocking.
  */
 
-import { getBundleUsdPrice } from './geoPricing';
+import { getBundleUsdPrice, isGtaItem } from './geoPricing';
 
 const escapeHtml = (str) => {
   if (!str || typeof str !== 'string') return '';
@@ -77,6 +77,7 @@ export const sendTelegramMessage = async (botToken, chatId, text) => {
  * Format and send a New Order / Sale Alert
  */
 export const sendTelegramOrderAlert = async (order, config) => {
+  if (!order) return;
   const tgConfig = config?.telegramAlerts;
   if (!tgConfig || !tgConfig.enabled || tgConfig.notifyOnSale === false) return;
   if (!tgConfig.botToken || !tgConfig.chatId) return;
@@ -105,7 +106,7 @@ export const sendTelegramOrderAlert = async (order, config) => {
   const isPaypalOrder = order.gateway === 'PayPal' || Boolean(order.usdAmount);
   const itemsList = Array.isArray(order.items) && order.items.length > 0
     ? order.items.map((it, idx) => {
-        const isGta = String(it.id || '').includes('gta') || String(it.title || '').toLowerCase().includes('gta') || it.id === 'bundle-127';
+        const isGta = isGtaItem(it);
         const priceTag = isPaypalOrder ? (isGta ? '$19.99 USD' : `$${getBundleUsdPrice(it)} USD`) : `₹${it.price || 49}`;
         return `  ${idx + 1}. <b>${escapeHtml(it.title || 'Reel Bundle')}</b> (${priceTag})`;
       }).join('\n')
@@ -117,7 +118,7 @@ export const sendTelegramOrderAlert = async (order, config) => {
     `💰 <b>NEW SALE RECEIVED — CHEAPREELS.IN</b> 💰`,
     `━━━━━━━━━━━━━━━━━━━━━━━━━`,
     `📦 <b>Order ID:</b> <code>#${escapeHtml(order.id)}</code>`,
-    `💵 <b>Total Amount:</b> <b>${order.usdAmount ? `$${order.usdAmount} USD (₹${totalAmount})` : `₹${totalAmount}`}</b>`,
+    `💵 <b>Total Amount:</b> <b>${isPaypalOrder ? `$${order.usdAmount || totalAmount} USD` : `₹${totalAmount}`}</b>`,
     `💳 <b>Payment Mode:</b> ${paymentMethodLabel}`,
     `🔢 <b>UTR / Txn Ref:</b> <code>${utrOrTxn}</code>`,
     ``,

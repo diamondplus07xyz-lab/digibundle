@@ -138,7 +138,31 @@ export const TRANSLATIONS = {
     aboutStore: 'About Cheap Reels',
     aboutStoreText: 'The world\'s leading platform for premium 1080p full HD ready-to-post vertical video bundles. 100% watermark-free with instant Google Drive cloud link delivery.',
     paymentModesTitle: 'Supported Payment Modes',
-    allRightsReserved: 'All rights reserved.'
+    allRightsReserved: 'All rights reserved.',
+    bundleSingular: 'Bundle',
+    bundlesPlural: 'Bundles',
+    showingResults: 'Showing',
+    prev: 'Prev',
+    next: 'Next',
+    playDemo: 'Play Demo',
+    stopDemo: 'Stop Demo',
+    popular: 'Popular',
+    paid: 'Paid',
+    close: 'Close',
+    privacyPolicy: 'Privacy Policy',
+    refundPolicy: '7-Day Replacement Policy',
+    termsOfService: 'Terms of Service & Licensing',
+    aboutUs: 'About Cheap Reels',
+    signOut: 'Sign Out',
+    recentOrders: 'Recent Orders On This Device',
+    faqTitle: 'Frequently Asked Questions',
+    popularNiches: 'Popular Niches',
+    customerSupport: 'Customer Support',
+    findMyOrders: 'Find My Purchased Reels',
+    trackOrdersSubtitle: 'Track orders & check verification status',
+    searchBtn: 'Search',
+    downloads: 'Downloads',
+    bundlesLabel: 'Bundles'
   },
 
   hi: {
@@ -241,7 +265,31 @@ export const TRANSLATIONS = {
     aboutStore: 'Cheap Reels के बारे में',
     aboutStoreText: 'प्रीमियम 1080p फुल HD वर्टिकल वीडियो बंडल्स के लिए दुनिया का अग्रणी प्लेटफॉर्म। 100% बिना वाटरमार्क और तुरंत गूगल ड्राइव डिलीवरी।',
     paymentModesTitle: 'स्वीकृत पेमेंट माध्यम',
-    allRightsReserved: 'सर्वाधिकार सुरक्षित।'
+    allRightsReserved: 'सर्वाधिकार सुरक्षित।',
+    bundleSingular: 'बंडल',
+    bundlesPlural: 'बंडल्स',
+    showingResults: 'दिखा रहा है',
+    prev: 'पिछला',
+    next: 'अगला',
+    playDemo: 'डेमो चलाएं',
+    stopDemo: 'डेमो रोकें',
+    popular: 'लोकप्रिय',
+    paid: 'भुगतान किया गया',
+    close: 'बंद करें',
+    privacyPolicy: 'गोपनीयता नीति',
+    refundPolicy: '7-दिन रिप्लेसमेंट नीति',
+    termsOfService: 'सेवा की शर्तें और लाइसेंसिंग',
+    aboutUs: 'Cheap Reels के बारे में',
+    signOut: 'साइन आउट',
+    recentOrders: 'इस डिवाइस पर हाल के ऑर्डर',
+    faqTitle: 'अक्सर पूछे जाने वाले प्रश्न',
+    popularNiches: 'लोकप्रिय श्रेणियां',
+    customerSupport: 'ग्राहक सहायता',
+    findMyOrders: 'मेरे खरीदे गए रील्स खोजें',
+    trackOrdersSubtitle: 'ऑर्डर ट्रैक करें और सत्यापन स्थिति जांचें',
+    searchBtn: 'खोजें',
+    downloads: 'डाउनलोड',
+    bundlesLabel: 'बंडल्स'
   },
 
   es: {
@@ -344,7 +392,31 @@ export const TRANSLATIONS = {
     aboutStore: 'Sobre Cheap Reels',
     aboutStoreText: 'La plataforma líder mundial en paquetes de videos verticales 1080p listos para publicar sin marcas de agua.',
     paymentModesTitle: 'Métodos de Pago Admitidos',
-    allRightsReserved: 'Todos los derechos reservados.'
+    allRightsReserved: 'Todos los derechos reservados.',
+    bundleSingular: 'Paquete',
+    bundlesPlural: 'Paquetes',
+    showingResults: 'Mostrando',
+    prev: 'Anterior',
+    next: 'Siguiente',
+    playDemo: 'Ver Demo',
+    stopDemo: 'Detener Demo',
+    popular: 'Popular',
+    paid: 'Pagado',
+    close: 'Cerrar',
+    privacyPolicy: 'Política de Privacidad',
+    refundPolicy: 'Política de Reemplazo de 7 Días',
+    termsOfService: 'Términos de Servicio y Licencias',
+    aboutUs: 'Sobre Cheap Reels',
+    signOut: 'Cerrar Sesión',
+    recentOrders: 'Pedidos Recientes en Este Dispositivo',
+    faqTitle: 'Preguntas Frecuentes',
+    popularNiches: 'Nichos Populares',
+    customerSupport: 'Atención al Cliente',
+    findMyOrders: 'Buscar Mis Reels Comprados',
+    trackOrdersSubtitle: 'Rastrea pedidos y verifica el estado',
+    searchBtn: 'Buscar',
+    downloads: 'Descargas',
+    bundlesLabel: 'Paquetes'
   },
 
   fr: {
@@ -447,7 +519,31 @@ export const TRANSLATIONS = {
     aboutStore: 'À Propos de Cheap Reels',
     aboutStoreText: 'La plateforme de référence mondiale pour les packs de vidéos verticales 1080p sans filigrane avec accès Google Drive instantané.',
     paymentModesTitle: 'Moyens de Paiement Acceptés',
-    allRightsReserved: 'Tous droits réservés.'
+    allRightsReserved: 'Tous droits réservés.',
+    bundleSingular: 'Pack',
+    bundlesPlural: 'Packs',
+    showingResults: 'Affichage',
+    prev: 'Précédent',
+    next: 'Suivant',
+    playDemo: 'Lire la Démo',
+    stopDemo: 'Arrêter la Démo',
+    popular: 'Populaire',
+    paid: 'Payé',
+    close: 'Fermer',
+    privacyPolicy: 'Politique de Confidentialité',
+    refundPolicy: 'Politique de Remplacement 7 Jours',
+    termsOfService: 'Conditions d\'Utilisation et Licences',
+    aboutUs: 'À Propos de Cheap Reels',
+    signOut: 'Déconnexion',
+    recentOrders: 'Commandes Récentes sur Cet Appareil',
+    faqTitle: 'Questions Fréquentes',
+    popularNiches: 'Niches Populaires',
+    customerSupport: 'Support Client',
+    findMyOrders: 'Retrouver Mes Reels Achetés',
+    trackOrdersSubtitle: 'Suivez vos commandes et vérifiez le statut',
+    searchBtn: 'Rechercher',
+    downloads: 'Téléchargements',
+    bundlesLabel: 'Packs'
   },
 
   de: {
@@ -550,7 +646,31 @@ export const TRANSLATIONS = {
     aboutStore: 'Über Cheap Reels',
     aboutStoreText: 'Die weltweit führende Plattform für professionelle vertikale 1080p-Videopakete ohne Wasserzeichen mit direktem Google Drive-Zugang.',
     paymentModesTitle: 'Unterstützte Zahlungsarten',
-    allRightsReserved: 'Alle Rechte vorbehalten.'
+    allRightsReserved: 'Alle Rechte vorbehalten.',
+    bundleSingular: 'Paket',
+    bundlesPlural: 'Pakete',
+    showingResults: 'Anzeige',
+    prev: 'Zurück',
+    next: 'Weiter',
+    playDemo: 'Demo Abspielen',
+    stopDemo: 'Demo Stoppen',
+    popular: 'Beliebt',
+    paid: 'Bezahlt',
+    close: 'Schließen',
+    privacyPolicy: 'Datenschutzerklärung',
+    refundPolicy: '7-Tage-Ersatzrichtlinie',
+    termsOfService: 'Nutzungsbedingungen & Lizenzen',
+    aboutUs: 'Über Cheap Reels',
+    signOut: 'Abmelden',
+    recentOrders: 'Letzte Bestellungen auf Diesem Gerät',
+    faqTitle: 'Häufig Gestellte Fragen',
+    popularNiches: 'Beliebte Nischen',
+    customerSupport: 'Kundensupport',
+    findMyOrders: 'Meine Gekauften Reels Finden',
+    trackOrdersSubtitle: 'Bestellungen verfolgen & Status prüfen',
+    searchBtn: 'Suchen',
+    downloads: 'Downloads',
+    bundlesLabel: 'Pakete'
   },
 
   ar: {
@@ -653,7 +773,31 @@ export const TRANSLATIONS = {
     aboutStore: 'عن Cheap Reels',
     aboutStoreText: 'المنصة العالمية الرائدة لباقات الفيديوهات العمودية 1080p عالية الدقة بدون علامات مائية مع تسليم فوري عبر Google Drive.',
     paymentModesTitle: 'طرق الدفع المدعومة',
-    allRightsReserved: 'جميع الحقوق محفوظة.'
+    allRightsReserved: 'جميع الحقوق محفوظة.',
+    bundleSingular: 'حزمة',
+    bundlesPlural: 'حزم',
+    showingResults: 'عرض',
+    prev: 'السابق',
+    next: 'التالي',
+    playDemo: 'تشغيل العرض',
+    stopDemo: 'إيقاف العرض',
+    popular: 'الأكثر شعبية',
+    paid: 'مدفوع',
+    close: 'إغلاق',
+    privacyPolicy: 'سياسة الخصوصية',
+    refundPolicy: 'سياسة الاستبدال لمدة 7 أيام',
+    termsOfService: 'شروط الخدمة والترخيص',
+    aboutUs: 'عن Cheap Reels',
+    signOut: 'تسجيل الخروج',
+    recentOrders: 'الطلبات الأخيرة على هذا الجهاز',
+    faqTitle: 'الأسئلة الشائعة',
+    popularNiches: 'التخصصات الشائعة',
+    customerSupport: 'دعم العملاء',
+    findMyOrders: 'البحث عن مقاطع Reels المشتراة',
+    trackOrdersSubtitle: 'تتبع الطلبات والتحقق من الحالة',
+    searchBtn: 'بحث',
+    downloads: 'التنزيلات',
+    bundlesLabel: 'الحزم'
   },
 
   pt: {
@@ -756,7 +900,31 @@ export const TRANSLATIONS = {
     aboutStore: 'Sobre a Cheap Reels',
     aboutStoreText: 'A plataforma líder mundial em pacotes de vídeos verticais 1080p sem marcas d\'água com entrega instantânea pelo Google Drive.',
     paymentModesTitle: 'Formas de Pagamento Aceitas',
-    allRightsReserved: 'Todos os direitos reservados.'
+    allRightsReserved: 'Todos os direitos reservados.',
+    bundleSingular: 'Pacote',
+    bundlesPlural: 'Pacotes',
+    showingResults: 'Mostrando',
+    prev: 'Anterior',
+    next: 'Próximo',
+    playDemo: 'Ver Demo',
+    stopDemo: 'Parar Demo',
+    popular: 'Popular',
+    paid: 'Pago',
+    close: 'Fechar',
+    privacyPolicy: 'Política de Privacidade',
+    refundPolicy: 'Política de Substituição de 7 Dias',
+    termsOfService: 'Termos de Serviço e Licenciamento',
+    aboutUs: 'Sobre o Cheap Reels',
+    signOut: 'Sair',
+    recentOrders: 'Pedidos Recentes Neste Dispositivo',
+    faqTitle: 'Perguntas Frequentes',
+    popularNiches: 'Nichos Populares',
+    customerSupport: 'Suporte ao Cliente',
+    findMyOrders: 'Encontrar Meus Reels Comprados',
+    trackOrdersSubtitle: 'Rastreie pedidos e verifique o status',
+    searchBtn: 'Buscar',
+    downloads: 'Downloads',
+    bundlesLabel: 'Pacotes'
   },
 
   ja: {
@@ -859,7 +1027,31 @@ export const TRANSLATIONS = {
     aboutStore: 'Cheap Reelsについて',
     aboutStoreText: '透かしなし・1080p高品質縦型動画パックの世界最高峰プラットフォーム。Google Driveによる即時配信を提供します。',
     paymentModesTitle: '対応お支払い方法',
-    allRightsReserved: 'All rights reserved.'
+    allRightsReserved: 'All rights reserved.',
+    bundleSingular: 'バンドル',
+    bundlesPlural: 'バンドル',
+    showingResults: '表示中',
+    prev: '前へ',
+    next: '次へ',
+    playDemo: 'デモを再生',
+    stopDemo: 'デモを停止',
+    popular: '人気',
+    paid: '支払い済み',
+    close: '閉じる',
+    privacyPolicy: 'プライバシーポリシー',
+    refundPolicy: '7日間交換ポリシー',
+    termsOfService: '利用規約とライセンス',
+    aboutUs: 'Cheap Reelsについて',
+    signOut: 'サインアウト',
+    recentOrders: 'この端末の最近の注文',
+    faqTitle: 'よくある質問',
+    popularNiches: '人気のジャンル',
+    customerSupport: 'カスタマーサポート',
+    findMyOrders: '購入したリールを探す',
+    trackOrdersSubtitle: '注文の追跡と確認状況のチェック',
+    searchBtn: '検索',
+    downloads: 'ダウンロード',
+    bundlesLabel: 'バンドル'
   },
 
   ru: {
@@ -962,7 +1154,31 @@ export const TRANSLATIONS = {
     aboutStore: 'О Cheap Reels',
     aboutStoreText: 'Ведущая мировая платформа вертикальных видеопаков 1080p без водяных знаков с мгновенным доступом к Google Drive.',
     paymentModesTitle: 'Способы Оплаты',
-    allRightsReserved: 'Все права защищены.'
+    allRightsReserved: 'Все права защищены.',
+    bundleSingular: 'Набор',
+    bundlesPlural: 'Наборы',
+    showingResults: 'Показано',
+    prev: 'Назад',
+    next: 'Далее',
+    playDemo: 'Смотреть Демо',
+    stopDemo: 'Остановить Демо',
+    popular: 'Популярное',
+    paid: 'Оплачено',
+    close: 'Закрыть',
+    privacyPolicy: 'Политика Конфиденциальности',
+    refundPolicy: 'Политика Замены 7 Дней',
+    termsOfService: 'Условия Использования и Лицензия',
+    aboutUs: 'О Cheap Reels',
+    signOut: 'Выйти',
+    recentOrders: 'Недавние Заказы на Этом Устройстве',
+    faqTitle: 'Часто Задаваемые Вопросы',
+    popularNiches: 'Популярные Ниши',
+    customerSupport: 'Служба Поддержки',
+    findMyOrders: 'Найти Мои Купленные Reels',
+    trackOrdersSubtitle: 'Отслеживание заказов и статуса оплаты',
+    searchBtn: 'Поиск',
+    downloads: 'Загрузки',
+    bundlesLabel: 'Наборы'
   }
 };
 
@@ -973,20 +1189,30 @@ export function detectUserLanguage() {
   if (typeof window === 'undefined') return 'en';
 
   try {
-    // 1. URL parameter (?lang=es, ?lang=hi, etc.)
     const urlParams = new URLSearchParams(window.location.search);
+
+    // 1. URL parameter (?lang=es, ?lang=hi, etc.)
     const qLang = (urlParams.get('lang') || '').toLowerCase();
     if (qLang && SUPPORTED_LANGUAGES.some(l => l.code === qLang)) {
       return qLang;
     }
 
-    // 2. Saved user preference
+    // 2. URL ?country= parameter takes priority over saved localStorage language
+    const qCountry = (urlParams.get('country') || '').toUpperCase();
+    if (qCountry) {
+      const countryProfile = COUNTRY_PROFILES.find(p => p.code === qCountry);
+      if (countryProfile && countryProfile.lang && SUPPORTED_LANGUAGES.some(l => l.code === countryProfile.lang)) {
+        return countryProfile.lang;
+      }
+    }
+
+    // 3. Saved user preference
     const saved = localStorage.getItem('cheap_reels_user_lang');
     if (saved && SUPPORTED_LANGUAGES.some(l => l.code === saved)) {
       return saved;
     }
 
-    // 3. Country-profile default language
+    // 4. Country-profile default language
     const country = detectUserCountry();
     const profile = COUNTRY_PROFILES.find(p => p.code === country);
     if (profile && profile.lang && SUPPORTED_LANGUAGES.some(l => l.code === profile.lang)) {

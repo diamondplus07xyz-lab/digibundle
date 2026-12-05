@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 
 /**
- * Premium BrandLogo Component for DigiBundle
+ * Premium BrandLogo Component for Cheap Reels
  * Features:
  * - High-DPI Vector Crispness (SVG native + fallback)
  * - Automatic light and dark variant styling
@@ -11,7 +11,7 @@ import React, { useState } from 'react';
 export default function BrandLogo({
   variant = 'light', // 'light' | 'dark' | 'icon'
   customSrc = null,
-  alt = 'DigiBundle',
+  alt = 'Cheap Reels',
   className = '',
   size = 'md', // 'sm' | 'md' | 'lg' | 'xl'
   showBadge = true,
@@ -36,23 +36,28 @@ export default function BrandLogo({
         className={`inline-flex items-center justify-center shrink-0 select-none ${onClick ? 'cursor-pointer' : ''} ${className}`}
       >
         <img
-          src={customSrc || "/brand-icon.png"}
+          src="/brand-icon.png"
           alt={alt}
           width={40}
           height={40}
           className={`${sizeClasses} w-auto aspect-square object-contain drop-shadow-sm transition-transform duration-200 hover:scale-105`}
           onError={(e) => {
-            if (e.currentTarget.src !== '/brand-icon.png') {
-              e.currentTarget.src = '/brand-icon.png';
-            }
+            e.currentTarget.src = '/brand-icon.svg';
           }}
         />
       </div>
     );
   }
 
-  // Determine logo source dynamically from props/config with graceful fallback
-  let logoSrc = (!imgError && customSrc) ? customSrc : (variant === 'dark' ? '/logo-dark.png' : '/logo.png');
+  // Determine logo source
+  let logoSrc = customSrc;
+  if (!logoSrc || imgError) {
+    if (imgError) {
+      logoSrc = variant === 'dark' ? '/logo-dark.png' : '/logo.png';
+    } else {
+      logoSrc = variant === 'dark' ? '/logo-dark.webp' : '/logo.webp';
+    }
+  }
 
   return (
     <div
@@ -62,9 +67,12 @@ export default function BrandLogo({
       <img
         src={logoSrc}
         alt={alt}
+        width={200}
+        height={40}
+        style={{ aspectRatio: '5 / 1' }}
         className={`${sizeClasses} w-auto max-w-[210px] sm:max-w-[280px] object-contain drop-shadow-sm transition-transform duration-200 hover:scale-[1.02]`}
         onError={() => {
-          if (!imgError && customSrc) {
+          if (!imgError) {
             setImgError(true);
           }
         }}

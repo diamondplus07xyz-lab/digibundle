@@ -78,16 +78,16 @@ export default function CheckoutModal({
       return ['paypal'];
     }
     if (gatewayMode === 'single') {
-      return [rawActive];
+      return [rawActive && rawActive !== 'paypal' ? rawActive : 'upi_qr'];
     }
-    const enabled = config?.enabledGateways || ['upi_qr'];
+    const enabled = (config?.enabledGateways || ['upi_qr']).filter(gw => gw !== 'paypal');
     return enabled.length > 0 ? enabled : ['upi_qr'];
   }, [gatewayMode, rawActive, config?.enabledGateways, isIntl]);
 
   // Selected gateway in checkout
   const [selectedGateway, setSelectedGateway] = useState(() => {
     if (isInternationalVisitor()) return 'paypal';
-    return availableGateways[0] || 'upi_qr';
+    return availableGateways.includes('upi_qr') ? 'upi_qr' : (availableGateways[0] || 'upi_qr');
   });
 
   // Switching gateways immediately clears any spinner or error
@@ -103,8 +103,8 @@ export default function CheckoutModal({
       if (selectedGateway !== 'paypal') setSelectedGateway('paypal');
       return;
     }
-    if (!availableGateways.includes(selectedGateway)) {
-      setSelectedGateway(availableGateways[0] || 'upi_qr');
+    if (!availableGateways.includes(selectedGateway) || selectedGateway === 'paypal') {
+      setSelectedGateway(availableGateways.includes('upi_qr') ? 'upi_qr' : (availableGateways[0] || 'upi_qr'));
     }
   }, [availableGateways, selectedGateway, isIntl]);
 
@@ -166,6 +166,16 @@ export default function CheckoutModal({
     };
   }, [processingGateway]);
 
+  // Escape key handler for modal accessibility
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !items || items.length === 0) return null;
 
   const { subtotal, discount, finalTotal, comboBadge, nextTierMessage } = calculateCartPricing(items);
@@ -188,8 +198,13 @@ export default function CheckoutModal({
   const activeCurrency = getUserCurrency();
   const localTotal = calculateLocalTotal(items);
   const localTotalFormatted = activeCurrency.format(localTotal);
-  const localOrigFormatted = activeCurrency.format(Math.round(localTotal * 2.5));
-  const localDiscountFormatted = activeCurrency.format(Math.round(localTotal * 1.5));
+  const localSubtotal = items.reduce((acc, it) => acc + getItemPriceDisplay(it).price, 0);
+  const localOriginalTotal = items.reduce((acc, it) => acc + getItemPriceDisplay(it).originalPrice, 0);
+  const localPromoDiscount = Math.max(0, Number((localOriginalTotal - localSubtotal).toFixed(2)));
+  const localComboDiscount = Math.max(0, Number((localSubtotal - localTotal).toFixed(2)));
+  const localOrigFormatted = activeCurrency.format(localOriginalTotal);
+  const localDiscountFormatted = activeCurrency.format(localPromoDiscount);
+  const localComboDiscountFormatted = activeCurrency.format(localComboDiscount);
 
   // Standard UPI URI format
   const upiUri = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${total}&cu=INR&tn=${encodeURIComponent('CheapReelsBundle')}`;
@@ -210,15 +225,17 @@ export default function CheckoutModal({
     }
 
     const cleanPhone = whatsapp.replace(/\D/g, '');
-    const isIntl = isInternationalVisitor();
+    const indianDigits = cleanPhone.length === 12 && cleanPhone.startsWith('91') ? cleanPhone.slice(2) : cleanPhone;
     if (isIntl) {
       if (!cleanPhone || cleanPhone.length < 7 || cleanPhone.length > 16) {
         setError('Please enter a valid phone/WhatsApp number with country code (7 to 16 digits).');
         return;
       }
     } else {
-      if (!cleanPhone || (cleanPhone.length !== 10 && (cleanPhone.length < 10 || cleanPhone.length > 13))) {
-        setError('Please enter a valid 10-digit Indian WhatsApp number (10 अंकों का व्हाट्सएप नंबर).');
+      const isRepeated = /^(\d)\1{9}$/.test(indianDigits);
+      const isSequential = indianDigits === '1234567890' || indianDigits === '0123456789' || indianDigits === '9876543210';
+      if (!/^[6-9]\d{9}$/.test(indianDigits) || isRepeated || isSequential) {
+        setError('Please enter a valid 10-digit Indian WhatsApp number starting with 6-9 (10 अंकों का सही व्हाट्सएप नंबर).');
         return;
       }
     }
@@ -244,7 +261,7 @@ export default function CheckoutModal({
     // Save customer details in localStorage for future convenience
     try {
       localStorage.setItem('cheap_reels_cust_name', cleanName);
-      localStorage.setItem('cheap_reels_cust_phone', cleanPhone);
+      localStorage.setItem('cheap_reels_cust_phone', isIntl ? cleanPhone : indianDigits);
       localStorage.setItem('cheap_reels_cust_email', cleanEmail);
       localStorage.setItem('cheap_reels_cust_state', customerState);
       localStorage.setItem('cheap_reels_cust_city', cleanCity);
@@ -626,7 +643,9 @@ export default function CheckoutModal({
       email: cleanEmail,
       state: customerState || '',
       city: (city || '').trim(),
-      total,
+      total: localTotal,
+      localTotal,
+      localCurrency: activeCurrency.code,
       usdAmount,
       items: securedItems,
       gateway: 'PayPal',
@@ -653,13 +672,20 @@ export default function CheckoutModal({
           action: 'create_order',
           orderId,
           usdAmount,
-          inrTotal: total,
+          localTotal,
+          currency: activeCurrency.code,
           customerName: cleanName,
           customerEmail: cleanEmail,
           customerPhone: cleanPhone,
           customerState: customerState || '',
           customerCity: (city || '').trim(),
-          items: securedItems.map(i => ({ id: i.id, title: i.title, price: i.price, driveLink: i.driveLink })),
+          items: securedItems.map(i => ({
+            id: i.id,
+            title: i.title,
+            price: getBundleUsdPrice(i),
+            usdPrice: getBundleUsdPrice(i),
+            driveLink: i.driveLink
+          })),
           returnUrl: `${window.location.origin}/?paypal_return=true&order_id=${orderId}`,
           cancelUrl: `${window.location.origin}/?paypal_cancel=true`
         })
@@ -681,7 +707,12 @@ export default function CheckoutModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Checkout"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn overflow-y-auto"
+    >
       <div className="relative w-full max-w-xl bg-white rounded-3xl overflow-hidden shadow-2xl border border-slate-200/90 my-auto text-slate-900 transition-all">
         
         {/* ==================================================== */}
@@ -698,6 +729,7 @@ export default function CheckoutModal({
 
           <button
             onClick={onClose}
+            aria-label="Close checkout"
             className="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-400 hover:text-slate-800 transition cursor-pointer shadow-2xs"
             title="Close Checkout"
           >
@@ -819,13 +851,13 @@ export default function CheckoutModal({
                     </span>
                   </div>
 
-                  {discount > 0 && !isIntl && (
+                  {items.length >= 2 && (isIntl ? localComboDiscount > 0 : discount > 0) && (
                     <div className="flex justify-between items-center text-purple-700 font-bold bg-purple-50 p-1.5 rounded-lg">
                       <span className="flex items-center gap-1 text-[11px]">
                         <Sparkles className="w-3.5 h-3.5 text-purple-600" />
                         {comboBadge || 'Combo Discount'}
                       </span>
-                      <span>-₹{discount}</span>
+                      <span>-{isIntl ? localComboDiscountFormatted : `₹${discount}`}</span>
                     </div>
                   )}
 
@@ -936,21 +968,32 @@ export default function CheckoutModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-800 mb-1">
-                    {isIntl ? t('stateLabel') : 'State / राज्य'} <span className="text-rose-500">*</span>
+                      {isIntl ? (t('stateLabel') || 'State / Province / Country') : 'State / राज्य'} <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
                       <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <select
-                        required
-                        value={customerState}
-                        onChange={(e) => setCustomerState(e.target.value)}
-                        className="w-full bg-slate-50/50 border border-slate-300 rounded-xl pl-9 pr-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-600 cursor-pointer"
-                      >
-                        <option value="">{isInternationalVisitor() ? 'Select State / Country' : 'Select State'}</option>
-                        {INDIAN_STATES.map((st) => (
-                          <option key={st} value={st}>{st}</option>
-                        ))}
-                      </select>
+                      {isIntl ? (
+                        <input
+                          type="text"
+                          required
+                          placeholder="State / Province / Country (e.g. California, US)"
+                          value={customerState}
+                          onChange={(e) => setCustomerState(e.target.value)}
+                          className="w-full bg-slate-50/50 border border-slate-300 rounded-xl pl-9 pr-3.5 py-2.5 text-xs font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-600"
+                        />
+                      ) : (
+                        <select
+                          required
+                          value={customerState}
+                          onChange={(e) => setCustomerState(e.target.value)}
+                          className="w-full bg-slate-50/50 border border-slate-300 rounded-xl pl-9 pr-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-600 cursor-pointer"
+                        >
+                          <option value="">Select State</option>
+                          {INDIAN_STATES.map((st) => (
+                            <option key={st} value={st}>{st}</option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   </div>
 
@@ -1486,11 +1529,11 @@ export default function CheckoutModal({
                 </div>
                 <div className="flex justify-between text-slate-500">
                   <span>Total Amount:</span>
-                  <span className="font-bold text-purple-700">₹{total}</span>
+                  <span className="font-bold text-purple-700">{isIntl ? localTotalFormatted : `₹${total}`}</span>
                 </div>
                 <div className="flex justify-between text-slate-500">
                   <span>Customer Phone:</span>
-                  <span className="font-bold text-slate-800">+91 {whatsapp}</span>
+                  <span className="font-bold text-slate-800">{isIntl ? whatsapp : `+91 ${whatsapp}`}</span>
                 </div>
               </div>
 

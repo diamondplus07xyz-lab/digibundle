@@ -19,7 +19,18 @@ export default async function handler(req, res) {
   }
 
   try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+    let body = req.body;
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body);
+      } catch (parseErr) {
+        return res.status(400).json({ success: false, error: 'Invalid JSON payload' });
+      }
+    }
+    if (body !== undefined && body !== null && typeof body !== 'object') {
+      return res.status(400).json({ success: false, error: 'Invalid request body' });
+    }
+
     let urlList = body?.urlList || [];
 
     if (body?.url && typeof body.url === 'string') {
@@ -30,11 +41,28 @@ export default async function handler(req, res) {
       urlList = [`https://${INDEXNOW_HOST}/`];
     }
 
-    // Format URLs
-    const formattedUrls = urlList.map(u => {
-      if (u.startsWith('http')) return u;
-      return `https://${INDEXNOW_HOST}${u.startsWith('/') ? '' : '/'}${u}`;
-    });
+    // Validate and format URLs — only allow strings belonging to cheapreels.in
+    const formattedUrls = [];
+    for (const u of urlList) {
+      if (typeof u !== 'string' || !u.trim()) {
+        return res.status(400).json({ success: false, error: 'All urlList items must be non-empty strings' });
+      }
+      const trimmed = u.trim();
+      const candidate = /^https?:\/\//i.test(trimmed)
+        ? trimmed
+        : `https://${INDEXNOW_HOST}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+      try {
+        const parsed = new URL(candidate);
+        const host = parsed.hostname.toLowerCase();
+        if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') ||
+            (host !== 'cheapreels.in' && host !== 'www.cheapreels.in')) {
+          return res.status(400).json({ success: false, error: 'Invalid URL: only cheapreels.in URLs are permitted' });
+        }
+        formattedUrls.push(parsed.href);
+      } catch (urlErr) {
+        return res.status(400).json({ success: false, error: 'Malformed URL in urlList' });
+      }
+    }
 
     const payload = {
       host: INDEXNOW_HOST,
