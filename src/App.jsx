@@ -1795,9 +1795,9 @@ export default function App() {
           <div className="mb-6 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-white to-rose-50/60 p-4 sm:p-6 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="space-y-2 max-w-3xl">
-                <h1 className="text-xl sm:text-3xl font-black text-slate-950 tracking-tight leading-tight">
+                <h2 className="text-xl sm:text-3xl font-black text-slate-950 tracking-tight leading-tight">
                   {activeNiche.h1 || activeNiche.title}
-                </h1>
+                </h2>
                 {activeNiche.intro && (
                   <p className="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">
                     {activeNiche.intro}
