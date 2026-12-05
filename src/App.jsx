@@ -1496,7 +1496,7 @@ export default function App() {
   };
 
   // Filtered bundles list (Master Vault is excluded from regular grid as it has its own dedicated spotlight banner)
-  const filteredBundles = bundles.filter(bundle => {
+  const rawFilteredBundles = bundles.filter(bundle => {
     if (bundle.id === 'bundle-mega-all-in-one' || bundle.category === 'mega' || (bundle.title && bundle.title.toLowerCase().includes('master vault'))) {
       return false;
     }
@@ -1508,10 +1508,20 @@ export default function App() {
       (bundle.subtitle || '').toLowerCase().includes(q) ||
       (bundle.description || '').toLowerCase().includes(q) ||
       (bundle.categoryLabel || '').toLowerCase().includes(q) ||
-      (bundle.category || '').toLowerCase().includes(q)
+      (bundle.category || '').toLowerCase().includes(q) ||
+      (Array.isArray(bundle.tags) && bundle.tags.some(tg => String(tg).toLowerCase().includes(q)))
     );
     return matchesCategory && matchesSearch;
   });
+
+  // Never show empty 0 Bundles on a curated SEO Niche Landing Page; fall back to its category
+  const filteredBundles = (activeNiche && rawFilteredBundles.length === 0)
+    ? bundles.filter(b =>
+        b.id !== 'bundle-mega-all-in-one' &&
+        b.category !== 'mega' &&
+        (!activeNiche.categoryFilter || activeNiche.categoryFilter === 'all' || b.category === activeNiche.categoryFilter)
+      )
+    : rawFilteredBundles;
 
   // Calculate Pagination Slices
   const totalPages = Math.max(1, Math.ceil(filteredBundles.length / itemsPerPage));
