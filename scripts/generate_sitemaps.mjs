@@ -88,8 +88,17 @@ function generateProductsSitemap() {
     xml += `    <lastmod>${TODAY}</lastmod>\n`;
     xml += `    <changefreq>weekly</changefreq>\n`;
     xml += `    <priority>0.85</priority>\n`;
-    if (b.thumbnail) {
-      const absoluteThumb = b.thumbnail.startsWith('/') ? `${PRIMARY_DOMAIN}${b.thumbnail}` : b.thumbnail;
+    const idNum = Number(String(b.id || '').replace('bundle-', ''));
+    let absoluteThumb = '';
+    if (b.id === 'bundle-127') {
+      absoluteThumb = `${PRIMARY_DOMAIN}/thumbnails/gta-6-reels-bundle.webp`;
+    } else if (!Number.isNaN(idNum) && idNum >= 1 && idNum <= 126) {
+      absoluteThumb = `${PRIMARY_DOMAIN}/thumbnails/${b.id}.jpg`;
+    } else if (b.thumbnail) {
+      absoluteThumb = b.thumbnail.startsWith('/') ? `${PRIMARY_DOMAIN}${b.thumbnail}` : b.thumbnail;
+    }
+
+    if (absoluteThumb) {
       xml += `    <image:image>\n`;
       xml += `      <image:loc>${escapeXml(absoluteThumb)}</image:loc>\n`;
       xml += `      <image:title>${escapeXml(b.title)}</image:title>\n`;

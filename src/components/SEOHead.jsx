@@ -6,7 +6,8 @@ import {
   getProductSchema, 
   getBreadcrumbListSchema, 
   getFAQPageSchema, 
-  getHowToSchema 
+  getHowToSchema,
+  getFeaturedItemListSchema
 } from '../utils/seoStructuredData';
 import { isInternationalVisitor, getUserCurrency, getBundleUsdPrice, getBundleLocalPrice } from '../utils/geoPricing';
 
@@ -24,6 +25,8 @@ export default function SEOHead({
   config = {}, 
   activeCategory = 'all', 
   activeBundle = null, 
+  activePath = '/',
+  bundles = [],
   searchQuery = '',
   categories = [],
   faqs = []
@@ -70,6 +73,62 @@ export default function SEOHead({
     } else if (searchQuery) {
       pageTitle = `Search: "${searchQuery}" Reels Bundles | Cheap Reels`;
       pageDescription = `Find viral 1080p Full HD ready-to-post reels bundles matching "${searchQuery}". Instant Google Drive delivery in 5 seconds.`;
+    } else {
+      const normalizedPath = (activePath || '/').split('?')[0].replace(/\/+$/, '') || '/';
+      const lowerPath = normalizedPath.toLowerCase();
+
+      if (lowerPath === '/pricing') {
+        canonicalPath = '/pricing';
+        pageTitle = `Reels Bundle Pricing (Starting @ ${minStartingPrice}) | Cheap Reels`;
+        pageDescription = `Compare Cheap Reels bundle pricing starting at ${minStartingPrice}. Get 1,000+ to 2,00,000+ ready-to-post 1080p Full HD watermark-free reels with instant Google Drive delivery.`;
+        breadcrumbs = [{ name: 'Pricing', url: '/pricing' }];
+      } else if (lowerPath === '/how-it-works') {
+        canonicalPath = '/how-it-works';
+        pageTitle = 'How It Works — Instant Google Drive Reels Delivery | Cheap Reels';
+        pageDescription = 'Learn how Cheap Reels unlocks 1080p Full HD watermark-free reels bundles on-screen and via WhatsApp in 5 seconds through Google Drive.';
+        breadcrumbs = [{ name: 'How It Works', url: '/how-it-works' }];
+      } else if (lowerPath === '/reviews') {
+        canonicalPath = '/reviews';
+        pageTitle = 'Customer Reviews & Creator Testimonials | Cheap Reels';
+        pageDescription = 'Read verified reviews from 15,000+ Instagram Reels, YouTube Shorts, and social media agency creators using Cheap Reels bundles.';
+        breadcrumbs = [{ name: 'Reviews', url: '/reviews' }];
+      } else if (lowerPath === '/faq') {
+        canonicalPath = '/faq';
+        pageTitle = 'Frequently Asked Questions (FAQ) | Cheap Reels';
+        pageDescription = 'Answers to common questions about Cheap Reels commercial licensing, 1080p watermark-free video quality, and instant Google Drive access.';
+        breadcrumbs = [{ name: 'FAQ', url: '/faq' }];
+      } else if (lowerPath === '/about') {
+        canonicalPath = '/about';
+        pageTitle = 'About Cheap Reels — Ready-to-Post 1080p Reels Store';
+        pageDescription = 'Learn about Cheap Reels: empowering faceless creators and agencies with 2,50,000+ watermark-free 1080p vertical video bundles.';
+        breadcrumbs = [{ name: 'About Us', url: '/about' }];
+      } else if (lowerPath === '/contact') {
+        canonicalPath = '/contact';
+        pageTitle = 'Contact Support (WhatsApp & Email) | Cheap Reels';
+        pageDescription = 'Contact Cheap Reels support via WhatsApp or email for order assistance, custom reels bundles, and 7-day link replacement.';
+        breadcrumbs = [{ name: 'Contact', url: '/contact' }];
+      } else if (lowerPath === '/terms') {
+        canonicalPath = '/terms';
+        pageTitle = 'Terms of Service & Commercial License | Cheap Reels';
+        pageDescription = 'Read Cheap Reels Terms of Service, digital Google Drive delivery terms, and commercial & resell rights for vertical video reels.';
+        breadcrumbs = [{ name: 'Terms of Service', url: '/terms' }];
+      } else if (lowerPath === '/refund') {
+        canonicalPath = '/refund';
+        pageTitle = 'Refund & 7-Day Link Replacement Policy | Cheap Reels';
+        pageDescription = 'Read Cheap Reels Refund Policy and 7-day broken link replacement guarantee for digital Google Drive reels bundles.';
+        breadcrumbs = [{ name: 'Refund Policy', url: '/refund' }];
+      } else if (lowerPath.startsWith('/guide/')) {
+        const slug = normalizedPath.replace(/^\/guide\//i, '').replace(/\/+$/, '');
+        const guideTitle = slug
+          .split('-')
+          .filter(Boolean)
+          .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(' ') || 'Creator Reels Guide';
+        canonicalPath = `/guide/${slug}`;
+        pageTitle = `${guideTitle} | Cheap Reels Guide`;
+        pageDescription = `${guideTitle}: actionable strategies for growing Instagram Reels and YouTube Shorts using 1080p watermark-free ready-to-post video bundles.`;
+        breadcrumbs = [{ name: guideTitle, url: canonicalPath }];
+      }
     }
 
     // 2. Set Document Title
@@ -139,6 +198,11 @@ export default function SEOHead({
       schemas.push(getFAQPageSchema(faqs));
     }
 
+    if (canonicalPath === '/' && !activeBundle && (!activeCategory || activeCategory === 'all') && !searchQuery && bundles.length > 0) {
+      const itemListSchema = getFeaturedItemListSchema(bundles);
+      if (itemListSchema) schemas.push(itemListSchema);
+    }
+
     // Remove old injected JSON-LD
     const oldScripts = document.querySelectorAll('script[data-seo="cheapreels-jsonld"]');
     oldScripts.forEach(s => s.remove());
@@ -150,7 +214,7 @@ export default function SEOHead({
     script.textContent = JSON.stringify(schemas);
     document.head.appendChild(script);
 
-  }, [config, activeCategory, activeBundle, searchQuery, categories, faqs]);
+  }, [config, activeCategory, activeBundle, activePath, bundles, searchQuery, categories, faqs]);
 
   return null;
 }

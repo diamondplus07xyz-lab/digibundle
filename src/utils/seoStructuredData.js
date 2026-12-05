@@ -36,7 +36,7 @@ export function getOrganizationSchema(config = {}) {
         'contactType': 'customer service',
         'email': config.supportEmail || 'reelscheap@gmail.com',
         'availableLanguage': ['English', 'Hindi'],
-        'areaServed': 'IN'
+        'areaServed': ['IN', 'US', 'GB', 'AE', 'CA', 'AU']
       }
     ],
     'sameAs': [
@@ -116,6 +116,33 @@ export function getProductSchema(bundle, config = {}) {
         'merchantReturnDays': 7,
         'returnMethod': 'https://schema.org/ReturnByMail',
         'returnFees': 'https://schema.org/FreeReturn'
+      },
+      'shippingDetails': {
+        '@type': 'OfferShippingDetails',
+        'shippingRate': {
+          '@type': 'MonetaryAmount',
+          'value': 0,
+          'currency': priceCurrency
+        },
+        'shippingDestination': {
+          '@type': 'DefinedRegion',
+          'addressCountry': applicableCountry
+        },
+        'deliveryTime': {
+          '@type': 'ShippingDeliveryTime',
+          'handlingTime': {
+            '@type': 'QuantitativeValue',
+            'minValue': 0,
+            'maxValue': 0,
+            'unitCode': 'DAY'
+          },
+          'transitTime': {
+            '@type': 'QuantitativeValue',
+            'minValue': 0,
+            'maxValue': 0,
+            'unitCode': 'DAY'
+          }
+        }
       }
     },
     'aggregateRating': {
@@ -189,5 +216,41 @@ export function getHowToSchema() {
         'text': 'Your lifetime Google Drive cloud folder link unlocks on-screen in 5 seconds and is sent to your WhatsApp. Download clips directly or sync to your cloud storage.'
       }
     ]
+  };
+}
+
+export function getFeaturedItemListSchema(bundles = []) {
+  if (!Array.isArray(bundles) || bundles.length === 0) return null;
+
+  const flagship = bundles.find(b => b.id === 'bundle-127');
+  const others = bundles.filter(
+    b => b.id !== 'bundle-127' && b.id !== 'bundle-mega-all-in-one' && b.category !== 'mega'
+  );
+  const featured = [
+    ...(flagship ? [flagship] : []),
+    ...others
+  ].slice(0, 10);
+
+  if (featured.length === 0) return null;
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    'name': 'Featured 1080p Ready-to-Post Reels Bundles',
+    'numberOfItems': featured.length,
+    'itemListElement': featured.map((bundle, idx) => {
+      const rawThumb = bundle.thumbnail || `${PRIMARY_DOMAIN}/brand-icon.png`;
+      const absoluteThumb = rawThumb.startsWith('http')
+        ? rawThumb
+        : `${PRIMARY_DOMAIN}${rawThumb.startsWith('/') ? '' : '/'}${rawThumb}`;
+
+      return {
+        '@type': 'ListItem',
+        'position': idx + 1,
+        'url': `${PRIMARY_DOMAIN}/bundle/${bundle.id}`,
+        'name': bundle.title,
+        'image': absoluteThumb
+      };
+    })
   };
 }

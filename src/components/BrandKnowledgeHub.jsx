@@ -6,7 +6,7 @@ import {
 import { isInternationalVisitor, getUserCurrency } from '../utils/geoPricing';
 import { t } from '../utils/i18n';
 
-export default function BrandKnowledgeHub({ config = {} }) {
+export default function BrandKnowledgeHub({ config = {}, onSelectCategory, onSelectBundleId }) {
   const [activeAccordion, setActiveAccordion] = useState(null);
   const isIntl = isInternationalVisitor();
   const currency = getUserCurrency();
@@ -154,11 +154,95 @@ export default function BrandKnowledgeHub({ config = {} }) {
 
         </div>
 
+        {/* Popular Reels Categories & Flagship Packs (Crawlable Internal Links) */}
+        <div className="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-5 sm:p-6 mb-10">
+          <h3 className="text-sm sm:text-base font-black text-white mb-3">
+            Popular Reels Categories &amp; Flagship Packs
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { href: '/category/ai', label: 'AI Reels Bundles', type: 'category', id: 'ai' },
+              { href: '/category/gaming', label: 'Gaming Reels', type: 'category', id: 'gaming' },
+              { href: '/category/motivation', label: 'Motivation & Mindset', type: 'category', id: 'motivation' },
+              { href: '/category/fitness', label: 'Fitness & Gym Reels', type: 'category', id: 'fitness' },
+              { href: '/category/devotional', label: 'Devotional & Sanatan', type: 'category', id: 'devotional' },
+              { href: '/category/aesthetic', label: 'Aesthetic & Luxury', type: 'category', id: 'aesthetic' },
+              { href: '/bundle/bundle-127', label: 'GTA 6 Reels Bundle', type: 'bundle', id: 'bundle-127', flagship: true }
+            ].map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={(e) => {
+                  if (link.type === 'category' && onSelectCategory) {
+                    e.preventDefault();
+                    onSelectCategory(link.id);
+                  } else if (link.type === 'bundle' && onSelectBundleId) {
+                    e.preventDefault();
+                    onSelectBundleId(link.id);
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition border ${
+                  link.flagship
+                    ? 'bg-amber-400/15 border-amber-400/50 text-amber-300 hover:bg-amber-400/25'
+                    : 'bg-slate-900/70 border-slate-700 text-slate-200 hover:border-amber-400/50 hover:text-white'
+                }`}
+              >
+                <span>{link.label}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+
+        {/* Comparison Table: CheapReels vs DIY Editing vs Freelance Editor */}
+        <div className="bg-slate-800/60 border border-slate-700/70 rounded-2xl p-5 sm:p-6 mb-12">
+          <h3 className="text-base sm:text-lg font-black text-white mb-4">
+            Why Creators Choose CheapReels Over DIY &amp; Freelancers
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-slate-700 text-slate-300">
+                  <th scope="col" className="py-3 px-3 font-bold">Feature</th>
+                  <th scope="col" className="py-3 px-3 font-black text-amber-300">CheapReels Bundle (From ₹49)</th>
+                  <th scope="col" className="py-3 px-3 font-bold">DIY Editing</th>
+                  <th scope="col" className="py-3 px-3 font-bold">Freelance Editor</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-700/60 text-slate-200">
+                <tr>
+                  <th scope="row" className="py-3 px-3 font-bold text-white">Cost per Reel</th>
+                  <td className="py-3 px-3 font-bold text-emerald-400">Under ₹0.05 / reel</td>
+                  <td className="py-3 px-3 text-slate-300">2–4 hours of your time</td>
+                  <td className="py-3 px-3 text-slate-300">₹300 – ₹1,500 / reel</td>
+                </tr>
+                <tr>
+                  <th scope="row" className="py-3 px-3 font-bold text-white">Watermark-Free 1080p</th>
+                  <td className="py-3 px-3 font-bold text-emerald-400">Yes (1080x1920 MP4)</td>
+                  <td className="py-3 px-3 text-slate-300">Requires paid tools</td>
+                  <td className="py-3 px-3 text-slate-300">Varies by editor</td>
+                </tr>
+                <tr>
+                  <th scope="row" className="py-3 px-3 font-bold text-white">Delivery Speed</th>
+                  <td className="py-3 px-3 font-bold text-emerald-400">5 seconds (Google Drive)</td>
+                  <td className="py-3 px-3 text-slate-300">Days / weeks</td>
+                  <td className="py-3 px-3 text-slate-300">2–5 business days</td>
+                </tr>
+                <tr>
+                  <th scope="row" className="py-3 px-3 font-bold text-white">Commercial Rights</th>
+                  <td className="py-3 px-3 font-bold text-emerald-400">Included (Lifetime)</td>
+                  <td className="py-3 px-3 text-slate-300">Stock licensing fees</td>
+                  <td className="py-3 px-3 text-slate-300">Extra buyout fee</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
         {/* Conversational Answer Engine (AEO) Accordion */}
         <div className="max-w-4xl mx-auto space-y-3">
           <div className="text-center mb-6">
             <h3 className="text-lg sm:text-xl font-black text-white">
-              {t('faqTitle')}
+              Creator &amp; Licensing Quick Answers
             </h3>
             <p className="text-xs text-slate-400">
               Direct, transparent answers designed for creators and AI search assistants.
@@ -178,10 +262,10 @@ export default function BrandKnowledgeHub({ config = {} }) {
                   aria-expanded={activeAccordion === idx}
                   className="w-full p-4 sm:p-5 flex items-center justify-between text-start gap-3 hover:bg-slate-800 transition cursor-pointer"
                 >
-                  <span className="font-extrabold text-xs sm:text-sm text-slate-100 flex items-center gap-2">
+                  <h4 className="font-extrabold text-xs sm:text-sm text-slate-100 flex items-center gap-2">
                     <span className="text-amber-400 font-mono text-xs">Q:</span>
                     {item.question}
-                  </span>
+                  </h4>
                   {isOpen ? (
                     <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
                   ) : (
@@ -189,16 +273,14 @@ export default function BrandKnowledgeHub({ config = {} }) {
                   )}
                 </button>
 
-                {isOpen && (
-                  <div className="px-4 sm:px-5 pb-5 pt-1 text-xs text-slate-300 border-t border-slate-700/50 space-y-2 animate-fadeIn">
-                    <p className="font-bold text-amber-300">
-                      {item.summary}
-                    </p>
-                    <p className="leading-relaxed text-slate-300">
-                      {item.details}
-                    </p>
-                  </div>
-                )}
+                <div className={isOpen ? 'block px-4 sm:px-5 pb-5 pt-1 text-xs text-slate-300 border-t border-slate-700/50 space-y-2 animate-fadeIn' : 'hidden'}>
+                  <p className="font-bold text-amber-300">
+                    {item.summary}
+                  </p>
+                  <p className="leading-relaxed text-slate-300">
+                    {item.details}
+                  </p>
+                </div>
               </div>
             );
           })}

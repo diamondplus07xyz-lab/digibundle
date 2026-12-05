@@ -80,11 +80,9 @@ export default function FAQSection() {
                   </div>
                 </button>
 
-                {isOpen && (
-                  <div className="mt-3 pt-3 border-t border-slate-200 text-xs sm:text-sm text-slate-600 leading-relaxed animate-fadeIn">
-                    {faq.a}
-                  </div>
-                )}
+                <div className={openIdx === idx ? 'block mt-3 pt-3 border-t border-slate-200 text-xs sm:text-sm text-slate-600 leading-relaxed animate-fadeIn' : 'hidden'}>
+                  {faq.a}
+                </div>
               </div>
             );
           })}

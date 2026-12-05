@@ -25,6 +25,7 @@ const MyOrdersModal = lazy(() => import('./components/MyOrdersModal'));
 const AdminModal = lazy(() => import('./components/AdminModal'));
 const AdminDecoyModal = lazy(() => import('./components/AdminDecoyModal'));
 const PolicyModal = lazy(() => import('./components/PolicyModal'));
+const BundlePreviewModal = lazy(() => import('./components/BundlePreviewModal'));
 const MaintenanceScreen = lazy(() => import('./components/MaintenanceScreen'));
 
 import { initialBundles, categories } from './data/bundles';
@@ -481,10 +482,6 @@ export default function App() {
     }
   }, [config.favicon]);
 
-  useEffect(() => {
-    document.title = `${config.storeName || 'Cheap Reels'} | Premium 1080p Ready-to-Post HD Reels Bundles`;
-  }, [config.storeName]);
-
   // Dynamic Google Analytics 4 Loader (No code copy-pasting required)
   useEffect(() => {
     const gaId = config.googleAnalyticsId?.trim();
@@ -551,34 +548,7 @@ export default function App() {
         bingMeta.setAttribute('content', bingCode);
       }
     }
-
-    // Dynamic SEO Title
-    if (config?.seoTitle) {
-      document.title = config.seoTitle;
-    }
-
-    // Dynamic SEO Meta Description
-    if (config?.seoDescription) {
-      let descMeta = document.querySelector('meta[name="description"]');
-      if (!descMeta) {
-        descMeta = document.createElement('meta');
-        descMeta.setAttribute('name', 'description');
-        document.head.appendChild(descMeta);
-      }
-      descMeta.setAttribute('content', config.seoDescription);
-    }
-
-    // Dynamic SEO Keywords
-    if (config?.seoKeywords) {
-      let kwMeta = document.querySelector('meta[name="keywords"]');
-      if (!kwMeta) {
-        kwMeta = document.createElement('meta');
-        kwMeta.setAttribute('name', 'keywords');
-        document.head.appendChild(kwMeta);
-      }
-      kwMeta.setAttribute('content', config.seoKeywords);
-    }
-  }, [config?.googleSearchConsoleTag, config?.bingVerificationTag, config?.seoTitle, config?.seoDescription, config?.seoKeywords]);
+  }, [config?.googleSearchConsoleTag, config?.bingVerificationTag]);
 
   // Filter & Search states (with initial /category/<id> & /bundle/<id> URL path support)
   const [activeCategory, setActiveCategory] = useState(() => {
@@ -601,7 +571,18 @@ export default function App() {
     }
     return null;
   });
-  const [searchQuery, setSearchQuery] = useState('');
+  const [activePath, setActivePath] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.location.pathname || '/';
+    }
+    return '/';
+  });
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('search') || '';
+    }
+    return '';
+  });
 
   // Fixed 15 reels bundles per page as requested
   const itemsPerPage = 15;
@@ -1010,7 +991,22 @@ export default function App() {
         setIsAdminDecoyOpen(false);
       }
 
-      const rawPath = window.location.pathname || '';
+      const rawPath = window.location.pathname || '/';
+      setActivePath(rawPath);
+
+      const urlSearch = new URLSearchParams(window.location.search).get('search') || '';
+      if (urlSearch) {
+        setSearchQuery(urlSearch);
+      }
+
+      const normalizedPath = rawPath.split('?')[0].replace(/\/+$/, '').toLowerCase() || '/';
+      const scrollToSection = (sectionId) => {
+        setTimeout(() => {
+          const el = document.getElementById(sectionId);
+          if (el) el.scrollIntoView({ behavior: 'smooth' });
+        }, 120);
+      };
+
       const catMatch = rawPath.match(/^\/category\/([^/]+)\/?$/i);
       if (catMatch) {
         const catId = decodeURIComponent(catMatch[1]);
@@ -1025,6 +1021,33 @@ export default function App() {
           const matched = bundles.find(b => b.id === bundleId) || initialBundles.find(b => b.id === bundleId) || null;
           setPreviewBundle(matched);
           if (matched?.category) setActiveCategory(matched.category);
+        } else if (normalizedPath === '/pricing') {
+          setPreviewBundle(null);
+          scrollToSection('bundles-section');
+        } else if (normalizedPath === '/how-it-works') {
+          setPreviewBundle(null);
+          scrollToSection('how-it-works-section');
+        } else if (normalizedPath === '/reviews') {
+          setPreviewBundle(null);
+          scrollToSection('reviews-section');
+        } else if (normalizedPath === '/faq') {
+          setPreviewBundle(null);
+          scrollToSection('faq-section');
+        } else if (normalizedPath === '/about') {
+          setPreviewBundle(null);
+          setActivePolicy('about');
+        } else if (normalizedPath === '/contact') {
+          setPreviewBundle(null);
+          setActivePolicy('contact');
+        } else if (normalizedPath === '/terms') {
+          setPreviewBundle(null);
+          setActivePolicy('terms');
+        } else if (normalizedPath === '/refund') {
+          setPreviewBundle(null);
+          setActivePolicy('refund');
+        } else if (normalizedPath.startsWith('/guide/')) {
+          setPreviewBundle(null);
+          scrollToSection('brand-knowledge-hub');
         }
       }
     };
@@ -1638,6 +1661,8 @@ export default function App() {
         config={config} 
         activeCategory={activeCategory} 
         activeBundle={activeSeoBundle}
+        activePath={activePath}
+        bundles={bundles}
         categories={categories} 
         searchQuery={searchQuery}
         faqs={STORE_FAQS}
@@ -1810,7 +1835,32 @@ export default function App() {
       <ReviewsSection />
 
       {/* Brand Knowledge Hub (GEO Entities & AEO Conversational Q&A for Search & LLM Bots) */}
-      <BrandKnowledgeHub config={config} />
+      <BrandKnowledgeHub
+        config={config}
+        onSelectCategory={(catId) => {
+          setActiveCategory(catId);
+          setCurrentPage(1);
+          setSearchQuery('');
+          setPreviewBundle(null);
+          const nextPath = `/category/${catId}`;
+          try {
+            window.history.pushState({}, '', nextPath);
+            setActivePath(nextPath);
+          } catch (e) {}
+          scrollToCatalog();
+        }}
+        onSelectBundleId={(bundleId) => {
+          const matched = bundles.find(b => b.id === bundleId) || initialBundles.find(b => b.id === bundleId) || null;
+          if (matched) {
+            setPreviewBundle(matched);
+            const nextPath = `/bundle/${bundleId}`;
+            try {
+              window.history.pushState({}, '', nextPath);
+              setActivePath(nextPath);
+            } catch (e) {}
+          }
+        }}
+      />
 
       {/* 7. Frequently Asked Questions */}
       <FAQSection />
@@ -1909,6 +1959,25 @@ export default function App() {
             isOpen={isAdminDecoyOpen}
             whatsappNumber={config?.whatsappNumber}
             onClose={handleCloseDecoy}
+          />
+        )}
+
+        {previewBundle && (
+          <BundlePreviewModal
+            bundle={previewBundle}
+            onClose={() => {
+              setPreviewBundle(null);
+              if (window.location.pathname.startsWith('/bundle/')) {
+                try {
+                  window.history.replaceState({}, '', '/');
+                  setActivePath('/');
+                } catch (e) {}
+              }
+            }}
+            onBuyNow={(bundle) => {
+              setPreviewBundle(null);
+              handleBuyNow(bundle);
+            }}
           />
         )}
 

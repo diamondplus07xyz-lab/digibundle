@@ -36,7 +36,7 @@ export default function Hero({ onClaimMegaDeal, onScrollToCatalog, masterVaultTh
             </div>
 
             {/* Main Headline - Reels Bundles highlighted with Yellow */}
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-950 leading-[1.15] mb-6">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-950 leading-[1.15] mb-3">
               {t('heroTitle1')}{' '}
               <span className="bg-yellow-300 text-slate-950 px-2.5 py-0.5 rounded-xl shadow-xs inline-block">
                 {t('heroTitle2')}
@@ -46,6 +46,10 @@ export default function Hero({ onClaimMegaDeal, onScrollToCatalog, masterVaultTh
                 {t('heroTitle3')}
               </span>
             </h1>
+
+            <p className="text-xs sm:text-sm text-slate-700 font-medium mb-5 max-w-2xl leading-relaxed">
+              {t('heroSubtitle')}
+            </p>
 
             {/* Clean Value Propositions */}
             <ul className="space-y-2.5 mb-8 text-xs sm:text-sm text-slate-900 font-semibold">
