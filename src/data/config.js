@@ -50,12 +50,12 @@ export const initialConfig = {
 
   // Payment Gateway Integrations & Mode Selection
   gatewayMode: "multiple", // "single" (ek time pe ek) | "multiple" (ek time pe multiple)
-  activeGateway: "cashfree", // for single mode: "upi_qr" | "razorpay" | "cashfree" | "paypal"
-  enabledGateways: ["cashfree", "paypal", "upi_qr"], // for multiple mode
+  activeGateway: "cashfree", // for single mode: "razorpay" | "cashfree" | "paypal"
+  enabledGateways: ["cashfree", "paypal"], // for multiple mode
   
-  // Direct UPI QR
+  // Direct UPI QR (Disabled)
   upiGateway: {
-    enabled: true,
+    enabled: false,
     upiId: "cheapreels@upi",
     payeeName: "Cheap Reels"
   },

@@ -141,8 +141,10 @@ export default function AdminModal({
     },
     googleAnalyticsId: config?.googleAnalyticsId || '',
     gatewayMode: config?.gatewayMode || 'single',
-    activeGateway: config?.activeGateway || 'upi_qr',
-    enabledGateways: config?.enabledGateways || ['upi_qr', 'razorpay'],
+    activeGateway: (config?.activeGateway && config.activeGateway !== 'upi_qr') ? config.activeGateway : 'cashfree',
+    enabledGateways: ((config?.enabledGateways || ['cashfree', 'razorpay']).filter(gw => gw !== 'upi_qr')).length > 0
+      ? (config?.enabledGateways || ['cashfree', 'razorpay']).filter(gw => gw !== 'upi_qr')
+      : ['cashfree'],
     upiGateway: config?.upiGateway || {
       enabled: true,
       upiId: config?.upiId || '',
@@ -217,8 +219,10 @@ export default function AdminModal({
         canonicalUrl: config.canonicalUrl || prev.canonicalUrl || 'https://cheapreels.vercel.app',
         allowRobotsIndex: config.allowRobotsIndex !== undefined ? config.allowRobotsIndex : (prev.allowRobotsIndex !== false),
         gatewayMode: config.gatewayMode || prev.gatewayMode || 'single',
-        activeGateway: config.activeGateway || prev.activeGateway || 'upi_qr',
-        enabledGateways: config.enabledGateways || prev.enabledGateways || ['upi_qr', 'razorpay'],
+        activeGateway: (config.activeGateway && config.activeGateway !== 'upi_qr') ? config.activeGateway : ((prev.activeGateway && prev.activeGateway !== 'upi_qr') ? prev.activeGateway : 'cashfree'),
+        enabledGateways: ((config.enabledGateways || prev.enabledGateways || ['cashfree', 'razorpay']).filter(gw => gw !== 'upi_qr')).length > 0
+          ? (config.enabledGateways || prev.enabledGateways || ['cashfree', 'razorpay']).filter(gw => gw !== 'upi_qr')
+          : ['cashfree'],
         razorpay: { enabled: false, keyId: '', keySecret: '', mode: 'live', ...(config.razorpay || {}) },
         cashfree: { enabled: false, appId: '', secretKey: '', environment: 'production', ...(config.cashfree || {}) },
         paypal: { enabled: false, clientId: '', clientSecret: '', mode: 'live', currency: 'USD', exchangeRate: 85, ...(config.paypal || {}) },
@@ -4398,7 +4402,6 @@ export default function AdminModal({
                               </label>
                               <div className="grid grid-cols-2 gap-1.5">
                                 {[
-                                  { id: 'upi_qr', name: 'Direct UPI QR', sub: '0% Fee • Instant' },
                                   { id: 'razorpay', name: 'Razorpay', sub: 'UPI, Cards, Netbanking' },
                                   { id: 'cashfree', name: 'Cashfree', sub: 'Fast PG Checkout' },
                                   { id: 'paypal', name: 'PayPal', sub: 'International • USD' }
@@ -4461,7 +4464,7 @@ export default function AdminModal({
                               </span>
                             </div>
                             <p className="text-xs text-slate-600 font-medium">
-                              Ek time pe <strong>multiple gateways</strong> active rahenge. Customer checkout ke time pe Razorpay, Cashfree, PayPal ya UPI QR me se apni pasand ka gateway choose kar sakega.
+                              Ek time pe <strong>multiple gateways</strong> active rahenge. Customer checkout ke time pe Razorpay, Cashfree ya PayPal me se apni pasand ka gateway choose kar sakega.
                             </p>
                           </div>
 
@@ -4472,12 +4475,11 @@ export default function AdminModal({
                               </label>
                               <div className="grid grid-cols-2 gap-1.5">
                                 {[
-                                  { id: 'upi_qr', name: 'Direct UPI QR' },
                                   { id: 'razorpay', name: 'Razorpay' },
                                   { id: 'cashfree', name: 'Cashfree' },
                                   { id: 'paypal', name: 'PayPal' }
                                 ].map((gw) => {
-                                  const enabledList = storeConfig.enabledGateways || ['upi_qr'];
+                                  const enabledList = (storeConfig.enabledGateways || ['cashfree']).filter(x => x !== 'upi_qr');
                                   const isEnabled = enabledList.includes(gw.id);
                                   return (
                                     <button
@@ -4809,61 +4811,6 @@ export default function AdminModal({
                       <p className="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
                         💡 <strong>How to get keys:</strong> Login to <strong>developer.paypal.com</strong> &gt; Dashboard &gt; Apps &amp; Credentials &gt; Create App &gt; Copy Client ID &amp; Secret.
                       </p>
-                    </div>
-
-                    {/* ==================================================== */}
-                    {/* 5. GATEWAY 4: DIRECT UPI QR CONFIGURATION            */}
-                    {/* ==================================================== */}
-                    <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-                      <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-                        <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-black">
-                          <QrCode className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h5 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                            <span>Direct UPI QR Mode (0% Commission)</span>
-                            <span className="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                              No Middleman
-                            </span>
-                          </h5>
-                          <p className="text-xs text-slate-500">Customer scans your UPI QR code, pays directly into your bank, and submits UTR</p>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Your UPI ID (VPA) <span className="text-rose-500">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            value={storeConfig.upiId || ''}
-                            placeholder="yourbusiness@upi"
-                            onChange={(e) => setStoreConfig({ 
-                              ...storeConfig, 
-                              upiId: e.target.value.trim(),
-                              upiGateway: { ...storeConfig.upiGateway, upiId: e.target.value.trim() }
-                            })}
-                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">
-                            Payee / Merchant Display Name
-                          </label>
-                          <input
-                            type="text"
-                            value={storeConfig.upiName || 'Cheap Reels'}
-                            onChange={(e) => setStoreConfig({ 
-                              ...storeConfig, 
-                              upiName: e.target.value,
-                              upiGateway: { ...storeConfig.upiGateway, payeeName: e.target.value }
-                            })}
-                            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                          />
-                        </div>
-                      </div>
                     </div>
 
                     {/* Bottom Save Bar */}

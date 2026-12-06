@@ -68,26 +68,26 @@ export default function CheckoutModal({
 
   // Determine available gateways based on admin setting (single vs multiple)
   const gatewayMode = config?.gatewayMode || 'single';
-  const rawActive = config?.activeGateway || 'upi_qr';
+  const rawActive = config?.activeGateway || 'cashfree';
   const isIntl = isInternationalVisitor();
   
-  // Available list of gateways
+  // Available list of gateways (UPI QR removed)
   const availableGateways = useMemo(() => {
     // For international visitors, PayPal is strictly guaranteed as primary gateway
     if (isIntl) {
       return ['paypal'];
     }
     if (gatewayMode === 'single') {
-      return [rawActive && rawActive !== 'paypal' ? rawActive : 'upi_qr'];
+      return [rawActive && rawActive !== 'paypal' && rawActive !== 'upi_qr' ? rawActive : 'cashfree'];
     }
-    const enabled = (config?.enabledGateways || ['upi_qr']).filter(gw => gw !== 'paypal');
-    return enabled.length > 0 ? enabled : ['upi_qr'];
+    const enabled = (config?.enabledGateways || ['cashfree']).filter(gw => gw !== 'paypal' && gw !== 'upi_qr');
+    return enabled.length > 0 ? enabled : ['cashfree'];
   }, [gatewayMode, rawActive, config?.enabledGateways, isIntl]);
 
   // Selected gateway in checkout
   const [selectedGateway, setSelectedGateway] = useState(() => {
     if (isInternationalVisitor()) return 'paypal';
-    return availableGateways.includes('upi_qr') ? 'upi_qr' : (availableGateways[0] || 'upi_qr');
+    return availableGateways[0] || 'cashfree';
   });
 
   // Switching gateways immediately clears any spinner or error
@@ -103,8 +103,8 @@ export default function CheckoutModal({
       if (selectedGateway !== 'paypal') setSelectedGateway('paypal');
       return;
     }
-    if (!availableGateways.includes(selectedGateway) || selectedGateway === 'paypal') {
-      setSelectedGateway(availableGateways.includes('upi_qr') ? 'upi_qr' : (availableGateways[0] || 'upi_qr'));
+    if (!availableGateways.includes(selectedGateway) || selectedGateway === 'paypal' || selectedGateway === 'upi_qr') {
+      setSelectedGateway(availableGateways[0] || 'cashfree');
     }
   }, [availableGateways, selectedGateway, isIntl]);
 
@@ -445,12 +445,12 @@ export default function CheckoutModal({
           rzp.open();
         } catch (err) {
           setProcessingGateway(null);
-          setFailedReason('Unable to open payment gateway. Please retry or choose UPI QR.');
-          setError('Unable to open Razorpay gateway. Please retry or choose UPI QR.');
+          setFailedReason('Unable to open payment gateway. Please retry or choose another payment method.');
+          setError('Unable to open Razorpay gateway. Please retry or choose another payment method.');
         }
       }).catch(() => {
         setProcessingGateway(null);
-        setError('Failed to load Razorpay. Please retry or choose UPI QR.');
+        setError('Failed to load Razorpay. Please retry or choose another payment method.');
       });
     } else {
       // Simulation / Test mode
@@ -612,7 +612,7 @@ export default function CheckoutModal({
     } catch (err) {
       console.error('Cashfree PG error:', err);
       setProcessingGateway(null);
-      setError(err.message || 'Cashfree gateway is temporarily busy. You can also pay via Direct UPI QR.');
+      setError(err.message || 'Cashfree gateway is temporarily busy. Please retry in a moment.');
     }
   };
 
@@ -702,7 +702,7 @@ export default function CheckoutModal({
     } catch (err) {
       console.warn('PayPal live API connection notice:', err);
       setProcessingGateway(null);
-      setError(err.message || 'PayPal connection was cancelled or unavailable. Please retry or choose UPI QR.');
+      setError(err.message || 'PayPal connection was cancelled or unavailable. Please retry in a moment.');
     }
   };
 
@@ -1098,24 +1098,6 @@ export default function CheckoutModal({
                     Choose Payment Gateway:
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    {availableGateways.includes('upi_qr') && (
-                      <button
-                        type="button"
-                        onClick={() => handleSelectGateway('upi_qr')}
-                        className={`p-3 rounded-2xl border text-left transition flex items-center gap-2.5 cursor-pointer ${
-                          selectedGateway === 'upi_qr'
-                            ? 'bg-purple-50 border-purple-500 ring-2 ring-purple-500/20'
-                            : 'bg-white border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <QrCode className="w-5 h-5 text-purple-600 shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-black text-slate-900 truncate">UPI QR Code</p>
-                          <p className="text-[10px] text-slate-500 font-medium">0% Fee • GPay, PhonePe, Paytm</p>
-                        </div>
-                      </button>
-                    )}
-
                     {availableGateways.includes('razorpay') && (
                       <button
                         type="button"
@@ -1170,171 +1152,6 @@ export default function CheckoutModal({
                       </button>
                     )}
                   </div>
-                </div>
-              )}
-
-              {/* METHOD 1: DIRECT UPI QR CODE */}
-              {selectedGateway === 'upi_qr' && (
-                <div className="space-y-4">
-                  {/* QR Code Container */}
-                  <div className="bg-slate-50 p-4 rounded-3xl border border-slate-200 text-center space-y-3">
-                    <span className="inline-block px-2.5 py-1 rounded-full bg-purple-100 text-purple-700 text-[10px] font-black uppercase tracking-wider">
-                      Scan QR with any UPI App
-                    </span>
-
-                    <div className="bg-white p-3.5 rounded-2xl w-48 h-48 mx-auto flex items-center justify-center shadow-sm border border-slate-200">
-                      <QRCodeSVG
-                        value={upiUri}
-                        size={168}
-                        level="M"
-                        includeMargin={false}
-                      />
-                    </div>
-
-                    {/* Copy UPI ID Pill */}
-                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800 shadow-2xs">
-                      <span>UPI ID: {upiId}</span>
-                      <button
-                        type="button"
-                        onClick={handleCopyUpi}
-                        className="p-1 text-purple-700 hover:text-purple-900 cursor-pointer"
-                        title="Copy UPI ID"
-                      >
-                        {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
-
-                    {/* 1-Tap Mobile UPI App Triggers */}
-                    <div className="pt-2">
-                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-                        Or Tap Directly To Pay (Mobile Apps):
-                      </p>
-                      <div className="flex flex-wrap justify-center gap-2">
-                        <a
-                          href={`phonepe://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${total}&cu=INR`}
-                          className="px-3 py-1.5 rounded-xl bg-purple-700 text-white text-[11px] font-bold shadow-xs hover:bg-purple-800 transition"
-                        >
-                          PhonePe
-                        </a>
-                        <a
-                          href={`gpay://upi/pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${total}&cu=INR`}
-                          className="px-3 py-1.5 rounded-xl bg-white text-slate-800 border border-slate-300 text-[11px] font-bold shadow-xs hover:bg-slate-50 transition"
-                        >
-                          Google Pay
-                        </a>
-                        <a
-                          href={`paytmmp://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${total}&cu=INR`}
-                          className="px-3 py-1.5 rounded-xl bg-sky-500 text-white text-[11px] font-bold shadow-xs hover:bg-sky-600 transition"
-                        >
-                          Paytm
-                        </a>
-                        <a
-                          href={upiUri}
-                          className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold shadow-xs hover:bg-black transition"
-                        >
-                          Other UPI
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Which UPI App dropdown */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Which UPI App did you pay from?
-                    </label>
-                    <select
-                      value={paymentApp}
-                      onChange={(e) => setPaymentApp(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-600"
-                    >
-                      <option value="PhonePe">PhonePe</option>
-                      <option value="Google Pay">Google Pay (GPay)</option>
-                      <option value="Paytm">Paytm</option>
-                      <option value="BHIM UPI">BHIM UPI</option>
-                      <option value="Cred">CRED UPI</option>
-                      <option value="Amazon Pay">Amazon Pay</option>
-                      <option value="Other Bank App">Other Bank UPI App</option>
-                    </select>
-                  </div>
-
-                  {/* 12-Digit UTR Input */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-bold text-slate-800">
-                        12-Digit UTR / UPI Reference Number <span className="text-rose-500">*</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setShowUtrHelp(!showUtrHelp)}
-                        className="text-[10px] font-bold text-purple-700 hover:text-purple-900 flex items-center gap-1 cursor-pointer"
-                      >
-                        <HelpCircle className="w-3 h-3" />
-                        <span>Where to find UTR?</span>
-                      </button>
-                    </div>
-
-                    {showUtrHelp && (
-                      <div className="p-3 bg-purple-50/80 border border-purple-200 rounded-xl text-[11px] text-purple-900 space-y-1 mb-2 animate-fadeIn">
-                        <p className="font-bold">How to find your 12-digit UTR:</p>
-                        <p>1. Open your payment confirmation screen in PhonePe / GPay / Paytm.</p>
-                        <p>2. Look for <strong>"UTR"</strong>, <strong>"UPI Ref ID"</strong>, or <strong>"Transaction Reference"</strong>.</p>
-                        <p>3. It is always an exact 12-digit number (e.g. <code>423190871234</code>).</p>
-                      </div>
-                    )}
-
-                    <div className="relative">
-                      <input
-                        type="text"
-                        maxLength={12}
-                        placeholder="Enter 12-digit UTR (e.g. 432198765432)"
-                        value={utr}
-                        onChange={(e) => setUtr(e.target.value.replace(/\D/g, ''))}
-                        className={`w-full bg-slate-50 border rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold placeholder-slate-400 focus:outline-none focus:ring-2 ${
-                          utr.length === 12 
-                            ? 'border-emerald-500 text-emerald-900 focus:ring-emerald-500 bg-emerald-50/30' 
-                            : 'border-slate-300 text-slate-900 focus:ring-purple-600'
-                        }`}
-                      />
-                      <span className={`absolute right-3 top-2.5 text-[10px] font-bold ${
-                        utr.length === 12 ? 'text-emerald-600' : 'text-slate-400'
-                      }`}>
-                        {utr.length}/12
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleVerifyUpiPayment}
-                    disabled={isProcessing}
-                    className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black rounded-2xl text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition cursor-pointer active:scale-[0.99] disabled:opacity-50"
-                  >
-                    {processingGateway === 'upi_qr' ? (
-                      <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Verifying UTR Reference...</span>
-                      </>
-                    ) : (
-                      <>
-                        <ShieldCheck className="w-4 h-4" />
-                        <span>Confirm & Submit UTR (₹{total})</span>
-                      </>
-                    )}
-                  </button>
-
-                  {processingGateway === 'upi_qr' && (
-                    <div className="pt-1 text-center">
-                      <button
-                        type="button"
-                        onClick={() => cancelOrResetProcessing('User cancelled UPI')}
-                        className="text-xs text-rose-500 hover:text-rose-700 font-bold inline-flex items-center gap-1 py-1 px-3 rounded-xl bg-rose-50 border border-rose-200/80 hover:bg-rose-100 transition cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                        <span>Cancel Verification</span>
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
 
