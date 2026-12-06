@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Server, 
   Database, 
@@ -31,6 +31,8 @@ export default function MaintenanceScreen({ config, onUnlockAdmin, onTurnOffMain
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const fallbackTargetRef = useRef(Date.now() + (2 * 60 * 60 * 1000));
+  const copyTimerRef = useRef(null);
 
   // Dynamic SEO & 503 Service Unavailable Meta Tags Injection
   useEffect(() => {
@@ -91,7 +93,10 @@ export default function MaintenanceScreen({ config, onUnlockAdmin, onTurnOffMain
     const interval = setInterval(() => {
       setNow(Date.now());
     }, 1000);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
   }, []);
 
   // Calculate dynamic countdown
@@ -106,7 +111,7 @@ export default function MaintenanceScreen({ config, onUnlockAdmin, onTurnOffMain
 
     // Fallback: 2 hours from first load if not set
     if (!targetTime) {
-      targetTime = now + (2 * 60 * 60 * 1000);
+      targetTime = fallbackTargetRef.current;
     }
 
     const diff = Math.max(0, targetTime - now);
@@ -138,9 +143,14 @@ export default function MaintenanceScreen({ config, onUnlockAdmin, onTurnOffMain
   const supportEmail = config?.supportEmail || '';
 
   const handleCopyEmail = () => {
-    navigator.clipboard?.writeText(supportEmail);
-    setCopiedEmail(true);
-    setTimeout(() => setCopiedEmail(false), 2500);
+    if (!supportEmail || !navigator?.clipboard?.writeText) return;
+    navigator.clipboard.writeText(supportEmail)
+      .then(() => {
+        setCopiedEmail(true);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopiedEmail(false), 2500);
+      })
+      .catch(() => {});
   };
 
   const handleAdminAuth = async (e) => {
@@ -434,8 +444,11 @@ export default function MaintenanceScreen({ config, onUnlockAdmin, onTurnOffMain
         <div className="w-full max-w-lg flex flex-col sm:flex-row items-center justify-center gap-3">
           <a
             href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            target={finalWaNumber ? '_blank' : undefined}
+            rel={finalWaNumber ? 'noopener noreferrer' : undefined}
+            onClick={(e) => {
+              if (!finalWaNumber) e.preventDefault();
+            }}
             className="w-full sm:w-auto flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 transition duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
           >
             <MessageCircle className="w-4 h-4 fill-slate-950 shrink-0" />

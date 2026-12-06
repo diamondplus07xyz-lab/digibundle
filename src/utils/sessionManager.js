@@ -1,13 +1,27 @@
-// Enterprise-grade Session Management & Authentication Security for DigiBundle
+// Enterprise-grade Session Management & Authentication Security for Cheap Reels
 // Manages multi-device admin sessions, idle timeouts, session rotation, and secure revocation
 
-import { pushCloudStoreData } from './cloudSync';
+import { pushCloudStoreData, getAdminAuthToken } from './cloudSync';
 
 export const DEFAULT_IDLE_TIMEOUT_MINS = 15;
 export const SESSION_STORAGE_KEY = 'cheap_reels_admin_sessions';
 export const CURRENT_SESSION_ID_KEY = 'cheap_reels_current_session_id';
 export const SESSION_TIMEOUT_CONFIG_KEY = 'cheap_reels_session_timeout_mins';
 export const AUTH_COOKIE_NAME = 'cheap_reels_auth_session';
+
+function clearAdminAuthTokens() {
+  if (typeof window === 'undefined') return;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem('cheap_reels_admin_token');
+      sessionStorage.removeItem('cheap_reels_admin_auth_token');
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('cheap_reels_admin_token');
+      localStorage.removeItem('cheap_reels_admin_auth_token');
+    }
+  } catch (e) {}
+}
 
 /**
  * Detects device type, browser, and operating system from navigator
@@ -130,12 +144,13 @@ export function getAllSessions() {
  * Saves sessions array to local storage and syncs to cloud
  */
 export function saveSessions(sessions, syncToCloud = true) {
+  if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessions));
-    if (syncToCloud) {
-      try {
-        pushCloudStoreData({ adminSessions: sessions });
-      } catch (e) {}
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessions));
+    }
+    if (syncToCloud && getAdminAuthToken()) {
+      Promise.resolve(pushCloudStoreData({ adminSessions: sessions, action: 'admin_action' })).catch(() => {});
     }
   } catch (e) {}
 }
@@ -144,10 +159,16 @@ export function saveSessions(sessions, syncToCloud = true) {
  * Returns current session ID from sessionStorage or fallback localStorage
  */
 export function getCurrentSessionId() {
+  if (typeof window === 'undefined') return null;
   try {
-    const fromSession = sessionStorage.getItem(CURRENT_SESSION_ID_KEY);
-    if (fromSession) return fromSession;
-    return localStorage.getItem(CURRENT_SESSION_ID_KEY) || null;
+    if (typeof sessionStorage !== 'undefined') {
+      const fromSession = sessionStorage.getItem(CURRENT_SESSION_ID_KEY);
+      if (fromSession) return fromSession;
+    }
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem(CURRENT_SESSION_ID_KEY) || null;
+    }
+    return null;
   } catch (e) {
     return null;
   }
@@ -157,14 +178,15 @@ export function getCurrentSessionId() {
  * Sets current session ID in sessionStorage & localStorage
  */
 export function setCurrentSessionId(sessionId) {
+  if (typeof window === 'undefined') return;
   try {
     if (sessionId) {
-      sessionStorage.setItem(CURRENT_SESSION_ID_KEY, sessionId);
-      localStorage.setItem(CURRENT_SESSION_ID_KEY, sessionId);
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(CURRENT_SESSION_ID_KEY, sessionId);
+      if (typeof localStorage !== 'undefined') localStorage.setItem(CURRENT_SESSION_ID_KEY, sessionId);
       setAuthCookie(sessionId);
     } else {
-      sessionStorage.removeItem(CURRENT_SESSION_ID_KEY);
-      localStorage.removeItem(CURRENT_SESSION_ID_KEY);
+      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(CURRENT_SESSION_ID_KEY);
+      if (typeof localStorage !== 'undefined') localStorage.removeItem(CURRENT_SESSION_ID_KEY);
       clearAuthCookie();
     }
   } catch (e) {}
@@ -178,6 +200,14 @@ export function createAdminSession(options = {}) {
   const info = detectDeviceInfo();
   const now = Date.now();
 
+  let visitorIp = 'Localhost / Direct';
+  try {
+    if (typeof localStorage !== 'undefined') {
+      visitorIp = localStorage.getItem('cheap_reels_visitor_ip') || visitorIp;
+    }
+  } catch (e) {}
+
+  const timeoutMs = getSessionTimeoutMinutes() * 60 * 1000;
   const newSession = {
     id: sessionId,
     adminId: options.adminId || 'admin_master',
@@ -186,16 +216,16 @@ export function createAdminSession(options = {}) {
     browser: options.browser || info.browser,
     os: options.os || info.os,
     userAgent: info.userAgent,
-    ip: options.ip || (typeof localStorage !== 'undefined' ? localStorage.getItem('cheap_reels_visitor_ip') || 'Localhost / Direct' : 'Localhost / Direct'),
+    ip: options.ip || visitorIp,
     status: 'active',
     createdAt: new Date(now).toISOString(),
     createdEpoch: now,
     lastActiveAt: now,
     lastActiveEpoch: now,
-    expiresAtEpoch: now + (getSessionTimeoutMinutes() * 60 * 1000)
+    expiresAtEpoch: now + timeoutMs
   };
 
-  // Get existing sessions and mark this device's old session as terminated (Session Fixation Prevention)
+  // Get existing sessions, rotate this device's old session, and prune stale expired active sessions
   const existing = getAllSessions();
   const currentId = getCurrentSessionId();
   
@@ -204,6 +234,10 @@ export function createAdminSession(options = {}) {
     ...existing.map(s => {
       if (s.id === currentId && s.status === 'active') {
         return { ...s, status: 'terminated', terminatedReason: 'Session rotated upon new login' };
+      }
+      const lastActive = s.lastActiveEpoch || s.createdEpoch || 0;
+      if (s.status === 'active' && (now - lastActive > timeoutMs)) {
+        return { ...s, status: 'terminated', terminatedReason: 'Session expired due to inactivity' };
       }
       return s;
     })
@@ -226,8 +260,21 @@ export function updateSessionHeartbeat(sessionId) {
     const timeoutMs = getSessionTimeoutMinutes() * 60 * 1000;
     
     let hasChanged = false;
+    let expiredCurrent = false;
     const updated = sessions.map(s => {
       if (s.id === sessionId && s.status === 'active') {
+        const lastActive = s.lastActiveEpoch || s.createdEpoch || 0;
+        if (now - lastActive > timeoutMs) {
+          hasChanged = true;
+          expiredCurrent = true;
+          return {
+            ...s,
+            status: 'terminated',
+            terminatedAt: new Date(now).toISOString(),
+            terminatedEpoch: now,
+            terminatedReason: 'Session expired due to inactivity'
+          };
+        }
         hasChanged = true;
         return {
           ...s,
@@ -242,6 +289,10 @@ export function updateSessionHeartbeat(sessionId) {
     if (hasChanged) {
       saveSessions(updated, false); // Local update only to minimize cloud spam
     }
+    if (expiredCurrent && getCurrentSessionId() === sessionId) {
+      setCurrentSessionId(null);
+      clearAdminAuthTokens();
+    }
   } catch (e) {}
 }
 
@@ -255,10 +306,18 @@ export function validateCurrentSession(sessionId) {
   const session = sessions.find(s => s.id === sessionId);
 
   if (!session) {
+    if (getCurrentSessionId() === sessionId) {
+      setCurrentSessionId(null);
+      clearAdminAuthTokens();
+    }
     return { valid: false, reason: 'SESSION_NOT_FOUND' };
   }
 
   if (session.status === 'terminated') {
+    if (getCurrentSessionId() === sessionId) {
+      setCurrentSessionId(null);
+      clearAdminAuthTokens();
+    }
     return { valid: false, reason: 'SESSION_TERMINATED', details: session.terminatedReason || 'Session terminated remotely.' };
   }
 
@@ -300,6 +359,7 @@ export function terminateSession(sessionId, reason = 'Terminated by Admin') {
   // If the terminated session is this device's current session, purge local tokens
   if (getCurrentSessionId() === sessionId) {
     setCurrentSessionId(null);
+    clearAdminAuthTokens();
   }
 }
 
@@ -351,6 +411,7 @@ export function terminateAllSessions(reason = 'Terminated via "Logout From All D
 
   saveSessions(updated, true);
   setCurrentSessionId(null);
+  clearAdminAuthTokens();
 }
 
 /**
@@ -363,10 +424,7 @@ export function performAdminLogout(reason = 'Admin Manual Logout') {
   }
   setCurrentSessionId(null);
   clearAuthCookie();
-  try {
-    sessionStorage.removeItem('cheap_reels_admin_auth_token');
-    sessionStorage.clear();
-  } catch (e) {}
+  clearAdminAuthTokens();
 
   return { loggedOut: true };
 }

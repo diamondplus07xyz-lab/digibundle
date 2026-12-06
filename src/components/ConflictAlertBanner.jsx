@@ -7,7 +7,7 @@ export default function ConflictAlertBanner({ onApplyRemoteUpdate, onKeepLocalEd
 
   useEffect(() => {
     const unsubscribe = realtimeSync.subscribeStatus((status) => {
-      setConflict(status.activeConflict);
+      setConflict(status?.activeConflict || null);
     });
     return () => unsubscribe();
   }, []);
@@ -16,9 +16,9 @@ export default function ConflictAlertBanner({ onApplyRemoteUpdate, onKeepLocalEd
 
   const handleResolve = (action) => {
     if (action === 'remote') {
-      if (onApplyRemoteUpdate) onApplyRemoteUpdate(conflict.incomingData);
+      onApplyRemoteUpdate?.(conflict?.incomingData);
     } else {
-      if (onKeepLocalEdits) onKeepLocalEdits();
+      onKeepLocalEdits?.();
     }
     realtimeSync.clearActiveConflict();
   };

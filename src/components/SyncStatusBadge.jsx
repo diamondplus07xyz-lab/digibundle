@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Wifi, WifiOff, RefreshCw, Smartphone, Monitor, Tablet, 
   CheckCircle2, AlertTriangle, ShieldCheck, ArrowRight, X, Clock, Layers
@@ -6,27 +6,33 @@ import {
 import { realtimeSync } from '../utils/realtimeSync';
 
 export default function SyncStatusBadge({ isMobile = false }) {
-  const [syncStatus, setSyncStatus] = useState(() => realtimeSync.getStatus());
+  const [syncStatus, setSyncStatus] = useState(() => realtimeSync.getStatus() || {});
   const [isOpen, setIsOpen] = useState(false);
   const [isForcing, setIsForcing] = useState(false);
   const [secondsAgo, setSecondsAgo] = useState(0);
+  const forceTimerRef = useRef(null);
 
   useEffect(() => {
     const unsubscribe = realtimeSync.subscribeStatus((status) => {
-      setSyncStatus(status);
+      setSyncStatus(status || {});
     });
-
-    const timer = setInterval(() => {
-      if (syncStatus.lastSyncTime) {
-        setSecondsAgo(Math.max(0, Math.floor((Date.now() - syncStatus.lastSyncTime) / 1000)));
-      }
-    }, 1000);
 
     return () => {
       unsubscribe();
-      clearInterval(timer);
+      if (forceTimerRef.current) clearTimeout(forceTimerRef.current);
     };
-  }, [syncStatus.lastSyncTime]);
+  }, []);
+
+  useEffect(() => {
+    const updateSeconds = () => {
+      if (syncStatus?.lastSyncTime) {
+        setSecondsAgo(Math.max(0, Math.floor((Date.now() - syncStatus.lastSyncTime) / 1000)));
+      }
+    };
+    updateSeconds();
+    const timer = setInterval(updateSeconds, 1000);
+    return () => clearInterval(timer);
+  }, [syncStatus?.lastSyncTime]);
 
   const handleForceSync = async () => {
     setIsForcing(true);
@@ -35,7 +41,8 @@ export default function SyncStatusBadge({ isMobile = false }) {
     } catch (e) {
       console.warn('Force sync error:', e);
     } finally {
-      setTimeout(() => setIsForcing(false), 600);
+      if (forceTimerRef.current) clearTimeout(forceTimerRef.current);
+      forceTimerRef.current = setTimeout(() => setIsForcing(false), 600);
     }
   };
 
@@ -127,9 +134,20 @@ export default function SyncStatusBadge({ isMobile = false }) {
 
                 <div className="flex justify-between items-center p-2 rounded-xl bg-slate-800/60 border border-slate-700/60">
                   <span className="text-slate-400 text-[11px]">Sync Status:</span>
-                  <span className="font-black text-emerald-400 flex items-center gap-1 text-[11px]">
+                  <span className={`font-black flex items-center gap-1 text-[11px] ${
+                    !syncStatus.isOnline ? 'text-rose-400' :
+                    syncStatus.syncState === 'conflict' ? 'text-amber-400' :
+                    syncStatus.syncState === 'error' ? 'text-rose-400' :
+                    'text-emerald-400'
+                  }`}>
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    100% In-Sync (0ms local, &lt;2.5s cloud)
+                    {!syncStatus.isOnline
+                      ? 'Offline (Waiting for network)'
+                      : syncStatus.syncState === 'conflict'
+                      ? 'Conflict Detected'
+                      : syncStatus.syncState === 'error'
+                      ? 'Cloud Sync Error'
+                      : '100% In-Sync (0ms local, <2.5s cloud)'}
                   </span>
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Activity,
   Search,
@@ -56,38 +56,44 @@ export default function ActivityLogsDashboard({ logs = [], onUpdateLogs, onAddLo
   // Detailed Log Inspector Modal State
   const [selectedLog, setSelectedLog] = useState(null);
   const [copiedPayload, setCopiedPayload] = useState(false);
+  const refreshTimerRef = useRef(null);
+  const copyTimerRef = useRef(null);
+
+  const safeLogs = useMemo(() => (Array.isArray(logs) ? logs : []), [logs]);
 
   // Auto-refresh timer
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
-      setRefreshCountdown((prev) => {
-        if (prev <= 1) {
-          // Pulse refresh
-          return 5;
-        }
-        return prev - 1;
-      });
+      setRefreshCountdown((prev) => (prev <= 1 ? 5 : prev - 1));
     }, 1000);
     return () => clearInterval(interval);
   }, [autoRefresh]);
 
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
   const handleManualRefresh = () => {
     setIsRefreshing(true);
     setRefreshCountdown(5);
-    setTimeout(() => {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => {
       setIsRefreshing(false);
     }, 400);
   };
 
   // Compute Overall KPI Statistics
   const stats = useMemo(() => {
-    return computeAuditStats(logs);
-  }, [logs]);
+    return computeAuditStats(safeLogs);
+  }, [safeLogs]);
 
   // Normalize and Filter Logs
   const normalizedLogs = useMemo(() => {
-    return (logs || []).map((l, idx) => {
+    return safeLogs.map((l, idx) => {
       if (!l) return null;
       // Normalization for legacy format
       const cat = (l.category || l.type || 'ADMIN').toUpperCase();
@@ -98,6 +104,9 @@ export default function ActivityLogsDashboard({ logs = [], onUpdateLogs, onAddLo
 
       return {
         ...l,
+        id: l.id || `log_${timestamp}_${idx}`,
+        title: l.title || eventName,
+        detail: l.detail || '',
         category: cat,
         eventName,
         actorType,
@@ -114,7 +123,7 @@ export default function ActivityLogsDashboard({ logs = [], onUpdateLogs, onAddLo
         metadata: l.metadata || {}
       };
     }).filter(Boolean);
-  }, [logs]);
+  }, [safeLogs]);
 
   const filteredLogs = useMemo(() => {
     return filterAuditLogs(normalizedLogs, {
@@ -161,10 +170,14 @@ export default function ActivityLogsDashboard({ logs = [], onUpdateLogs, onAddLo
   };
 
   const copyPayloadToClipboard = () => {
-    if (!selectedLog) return;
-    navigator.clipboard.writeText(JSON.stringify(selectedLog, null, 2));
-    setCopiedPayload(true);
-    setTimeout(() => setCopiedPayload(false), 2000);
+    if (!selectedLog || !navigator?.clipboard?.writeText) return;
+    navigator.clipboard.writeText(JSON.stringify(selectedLog, null, 2))
+      .then(() => {
+        setCopiedPayload(true);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopiedPayload(false), 2000);
+      })
+      .catch(() => {});
   };
 
   const getCategoryBadgeClass = (category) => {
@@ -469,7 +482,7 @@ export default function ActivityLogsDashboard({ logs = [], onUpdateLogs, onAddLo
 
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-bold text-slate-500">
-              Showing <span className="text-slate-900 font-extrabold">{filteredLogs.length}</span> of {logs.length} logs
+              Showing <span className="text-slate-900 font-extrabold">{filteredLogs.length}</span> of {safeLogs.length} logs
             </span>
 
             {/* Items Per Page */}

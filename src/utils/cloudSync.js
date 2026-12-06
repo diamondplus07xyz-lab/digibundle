@@ -12,9 +12,13 @@
 export function getAdminAuthToken() {
   if (typeof window === 'undefined') return '';
   try {
-    return sessionStorage.getItem('cheap_reels_admin_auth_token') ||
-           localStorage.getItem('cheap_reels_admin_auth_token') ||
-           '';
+    return (typeof sessionStorage !== 'undefined' && (
+      sessionStorage.getItem('cheap_reels_admin_token') ||
+      sessionStorage.getItem('cheap_reels_admin_auth_token')
+    )) || (typeof localStorage !== 'undefined' && (
+      localStorage.getItem('cheap_reels_admin_token') ||
+      localStorage.getItem('cheap_reels_admin_auth_token')
+    )) || '';
   } catch (e) {
     return '';
   }
@@ -25,26 +29,32 @@ export function getAdminAuthToken() {
  */
 export async function fetchCloudStoreData() {
   const cacheBuster = Date.now();
+  const adminToken = getAdminAuthToken();
 
   // 1. Primary: Central Database API endpoint (/api/sync)
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 7000);
 
+    const headers = {
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache',
+      'Accept': 'application/json'
+    };
+    if (adminToken) {
+      headers['Authorization'] = `Bearer ${adminToken}`;
+    }
+
     const res = await fetch(`/api/sync?t=${cacheBuster}`, {
       method: 'GET',
       signal: controller.signal,
       cache: 'no-store',
-      headers: {
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache',
-        'Accept': 'application/json'
-      }
+      headers
     });
     clearTimeout(timeoutId);
 
     if (res.ok) {
-      const json = await res.json();
+      const json = await res.json().catch(() => null);
       if (json && json.success && json.data && Array.isArray(json.data.bundles) && json.data.bundles.length > 0) {
         return json.data;
       }
@@ -85,8 +95,9 @@ export async function fetchCloudStoreData() {
 /**
  * Push updated configuration, bundles, orders, and visitor stats to Central Database
  */
-export async function pushCloudStoreData({ config, bundles, orders, visitorStats, activityLogs, action, updateType, lastModifiedByDevice, lastModifiedDeviceLabel }) {
+export async function pushCloudStoreData({ config, bundles, orders, visitorStats, activityLogs, adminSessions, action, isAdmin, updateType, lastModifiedByDevice, lastModifiedDeviceLabel }) {
   const adminToken = getAdminAuthToken();
+  const isAdminPush = Boolean(isAdmin || action === 'admin_action' || config || bundles || adminSessions);
 
   const payload = {
     version: '2.0',
@@ -96,7 +107,8 @@ export async function pushCloudStoreData({ config, bundles, orders, visitorStats
     ...(orders ? { orders } : {}),
     ...(visitorStats ? { visitorStats } : {}),
     ...(activityLogs ? { activityLogs } : {}),
-    action: action || (config || bundles ? 'admin_action' : 'sync_update'),
+    ...(adminSessions ? { adminSessions } : {}),
+    action: action || (isAdminPush ? 'admin_action' : 'sync_update'),
     ...(updateType ? { updateType } : {}),
     ...(lastModifiedByDevice ? { lastModifiedByDevice } : {}),
     ...(lastModifiedDeviceLabel ? { lastModifiedDeviceLabel } : {})
@@ -105,7 +117,8 @@ export async function pushCloudStoreData({ config, bundles, orders, visitorStats
   try {
     const headers = {
       'Content-Type': 'application/json',
-      'Cache-Control': 'no-cache'
+      'Cache-Control': 'no-cache',
+      'Accept': 'application/json'
     };
 
     if (adminToken) {
@@ -118,29 +131,49 @@ export async function pushCloudStoreData({ config, bundles, orders, visitorStats
       body: JSON.stringify(payload)
     });
 
-    const resJson = await res.json().catch(() => null);
+    const rawText = await res.text().catch(() => '');
+    let resJson = null;
+    if (rawText) {
+      try {
+        resJson = JSON.parse(rawText);
+      } catch (parseErr) {
+        resJson = null;
+      }
+    }
 
-    if (res.ok && resJson && resJson.success) {
-      return { 
-        success: true, 
-        updatedAt: resJson.updatedAt || payload.updatedAt, 
-        data: resJson.data 
-      };
-    } else {
-      const errorMsg = resJson?.error || `Server responded with status ${res.status}`;
-      console.error('Central database push failed:', errorMsg);
-      return { 
-        success: false, 
-        error: errorMsg,
-        updatedAt: payload.updatedAt 
+    if (res.ok && resJson && (resJson.success === true || (resJson.success !== false && (resJson.data !== undefined || resJson.updatedAt !== undefined)))) {
+      return {
+        success: true,
+        updatedAt: resJson.updatedAt || payload.updatedAt,
+        data: resJson.data
       };
     }
+
+    if (res.ok && !resJson) {
+      const errorMsg = 'Non-JSON 200 response from /api/sync (API route unavailable or misrouted)';
+      console.warn('Central database push warning:', errorMsg);
+      return {
+        success: false,
+        error: errorMsg,
+        updatedAt: payload.updatedAt
+      };
+    }
+
+    const errorMsg = resJson?.error || `Server responded with status ${res.status}`;
+    console.error('Central database push failed:', errorMsg);
+    return {
+      success: false,
+      status: res.status,
+      code: resJson?.code,
+      error: errorMsg,
+      updatedAt: payload.updatedAt
+    };
   } catch (err) {
     console.error('POST /api/sync network error:', err);
-    return { 
-      success: false, 
+    return {
+      success: false,
       error: err?.message || 'Network connection failed while saving to database',
-      updatedAt: payload.updatedAt 
+      updatedAt: payload.updatedAt
     };
   }
 }

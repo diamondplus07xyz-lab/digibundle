@@ -63,9 +63,29 @@ export default function AdminDecoyModal({ isOpen, onClose, whatsappNumber }) {
     }
   }, [isOpen]);
 
+  const handleReturnHome = () => {
+    if (onClose) onClose();
+    try {
+      window.history.pushState(null, '', '/');
+    } catch (e) {
+      window.location.href = '/';
+    }
+  };
+
   useEffect(() => {
     terminalEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [terminalHistory, activeTab]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        handleReturnHome();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -87,6 +107,7 @@ export default function AdminDecoyModal({ isOpen, onClose, whatsappNumber }) {
         gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.08);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        osc.onended = () => ctx.close().catch(() => {});
         osc.start();
         osc.stop(ctx.currentTime + 0.08);
       } else if (type === 'success') {
@@ -97,6 +118,7 @@ export default function AdminDecoyModal({ isOpen, onClose, whatsappNumber }) {
         gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        osc.onended = () => ctx.close().catch(() => {});
         osc.start();
         osc.stop(ctx.currentTime + 0.2);
       } else if (type === 'denied') {
@@ -107,19 +129,11 @@ export default function AdminDecoyModal({ isOpen, onClose, whatsappNumber }) {
         gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.18);
         osc.connect(gain);
         gain.connect(ctx.destination);
+        osc.onended = () => ctx.close().catch(() => {});
         osc.start();
         osc.stop(ctx.currentTime + 0.18);
       }
     } catch (e) {}
-  };
-
-  const handleReturnHome = () => {
-    onClose();
-    try {
-      window.history.pushState(null, '', '/');
-    } catch (e) {
-      window.location.href = '/';
-    }
   };
 
   const executeCommand = (cmdText) => {
@@ -217,17 +231,48 @@ export default function AdminDecoyModal({ isOpen, onClose, whatsappNumber }) {
     executeCommand(cmd);
   };
 
-  const handleCopyFlag = () => {
+  const handleCopyFlag = async () => {
+    const flagText = 'FLAG{Bhai_Chai_Piyo_Reels_Banao_Hack_Karke_Kya_Milega_2026}';
     try {
-      navigator.clipboard.writeText('FLAG{Bhai_Chai_Piyo_Reels_Banao_Hack_Karke_Kya_Milega_2026}');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(flagText);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = flagText;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
       setCopiedFlag(true);
       playSound('success');
       setTimeout(() => setCopiedFlag(false), 2500);
-    } catch (e) {}
+    } catch (e) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = flagText;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        setCopiedFlag(true);
+        playSound('success');
+        setTimeout(() => setCopiedFlag(false), 2500);
+      } catch (err) {}
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/90 backdrop-blur-2xl animate-fadeIn overflow-y-auto select-none">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Admin Security Decoy Terminal"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/90 backdrop-blur-2xl animate-fadeIn overflow-y-auto select-none"
+    >
       
       {/* Background Ambience Glow */}
       <div className="fixed top-1/4 -left-20 w-80 h-80 bg-emerald-500/10 rounded-full blur-[140px] pointer-events-none" />

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   ShieldCheck, 
   Laptop, 
@@ -37,10 +37,12 @@ export default function SessionManagerDashboard({ onLogoutCurrent, onAddLog }) {
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, type: null, sessionId: null });
   const [copiedId, setCopiedId] = useState(null);
   const [feedbackToast, setFeedbackToast] = useState('');
+  const toastTimerRef = useRef(null);
+  const copyTimerRef = useRef(null);
 
   const refreshSessions = () => {
     const list = getAllSessions();
-    setSessions(list);
+    setSessions(Array.isArray(list) ? list.filter(Boolean) : []);
     setCurrentId(getCurrentSessionId());
     setTimeoutMins(getSessionTimeoutMinutes());
   };
@@ -48,21 +50,29 @@ export default function SessionManagerDashboard({ onLogoutCurrent, onAddLog }) {
   useEffect(() => {
     refreshSessions();
     const interval = setInterval(refreshSessions, 3000);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
   }, []);
 
   const showToast = (msg) => {
     setFeedbackToast(msg);
-    setTimeout(() => setFeedbackToast(''), 3500);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setFeedbackToast(''), 3500);
   };
 
   const handleCopy = (id) => {
-    try {
-      navigator.clipboard.writeText(id);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 2000);
-      showToast('Session ID copied to clipboard');
-    } catch (e) {}
+    if (!id || !navigator?.clipboard?.writeText) return;
+    navigator.clipboard.writeText(id)
+      .then(() => {
+        setCopiedId(id);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopiedId(null), 2000);
+        showToast('Session ID copied to clipboard');
+      })
+      .catch(() => {});
   };
 
   const handleTimeoutChange = (newMins) => {
@@ -135,7 +145,9 @@ export default function SessionManagerDashboard({ onLogoutCurrent, onAddLog }) {
 
   const formatEpoch = (epoch) => {
     if (!epoch) return 'Just now';
-    return new Date(epoch).toLocaleString('en-IN', {
+    const d = new Date(epoch);
+    if (isNaN(d.getTime())) return 'Just now';
+    return d.toLocaleString('en-IN', {
       timeZone: 'Asia/Kolkata',
       day: 'numeric',
       month: 'short',
@@ -296,7 +308,7 @@ export default function SessionManagerDashboard({ onLogoutCurrent, onAddLog }) {
               {/* Log Out This Device Button */}
               <button
                 type="button"
-                onClick={() => onLogoutCurrent({ reason: 'Admin clicked Logout This Device' })}
+                onClick={() => onLogoutCurrent?.({ reason: 'Admin clicked Logout This Device' })}
                 className="w-full sm:w-auto px-4 py-2 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />

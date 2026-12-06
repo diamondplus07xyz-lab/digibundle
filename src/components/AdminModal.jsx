@@ -84,6 +84,7 @@ export default function AdminModal({
 
   // Orders verification filter: 'all' | 'pending' | 'verified' | 'rejected'
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
+  const [orderSearch, setOrderSearch] = useState('');
 
   // Editing state for a single bundle
   const [editingBundle, setEditingBundle] = useState(null);
@@ -285,12 +286,11 @@ export default function AdminModal({
   };
 
   // New Bundle Modal State
-  const [isAddingNew, setIsAddingNew] = useState(false);
-  const [newBundleData, setNewBundleData] = useState({
+  const defaultNewBundleState = {
     title: '',
     category: 'ai',
     categoryLabel: 'AI Reels',
-    price: 39,
+    price: 49,
     originalPrice: 799,
     clipCount: '1,000+ Reels',
     badge: 'POPULAR',
@@ -298,7 +298,9 @@ export default function AdminModal({
     videoPreview: '',
     driveLink: 'https://drive.google.com/drive/folders/1Ykmi_mcwvChCkcL1hMtEdW6AJAW3reVU',
     features: ['1080p Full HD MP4', 'No Watermark', 'Google Drive Instant Access']
-  });
+  };
+  const [isAddingNew, setIsAddingNew] = useState(false);
+  const [newBundleData, setNewBundleData] = useState(defaultNewBundleState);
 
   const showNotification = (msg) => {
     setSaveToast(msg);
@@ -430,8 +432,10 @@ export default function AdminModal({
 
       // Create new authenticated session with automatic session rotation (Session Fixation Guard)
       const inputHash = await computeSHA256(passcode.trim());
+      const verifiedToken = inputHash || DEFAULT_ADMIN_HASH;
       try {
-        sessionStorage.setItem('cheap_reels_admin_auth_token', inputHash || DEFAULT_ADMIN_HASH);
+        sessionStorage.setItem('cheap_reels_admin_auth_token', verifiedToken);
+        sessionStorage.setItem('cheap_reels_admin_token', verifiedToken);
       } catch (e) {}
       const newSession = createAdminSession({ adminId: 'admin_master' });
       setCurrentSessionIdState(newSession.id);
@@ -439,6 +443,9 @@ export default function AdminModal({
       setIsAuthenticated(true);
       setAuthError('');
       setPasscode('');
+
+      // Immediately sync live orders, visitorStats, and activityLogs from /api/sync
+      realtimeSync.forceSync().catch(() => {});
 
       addLog('AUTH', 'Admin Login', `Administrator authenticated successfully (SHA-256 Verified). Session: ${newSession.id.slice(0, 16)}...`, {
         targetEntity: 'AdminSession',
@@ -485,6 +492,7 @@ export default function AdminModal({
     performAdminLogout(reason);
     try {
       sessionStorage.removeItem('cheap_reels_admin_auth_token');
+      sessionStorage.removeItem('cheap_reels_admin_token');
     } catch (e) {}
     setIsAuthenticated(false);
     setCurrentSessionIdState(null);
@@ -665,7 +673,7 @@ export default function AdminModal({
   // QR PAYMENT VERIFICATION WORKFLOW (USER REQUESTED)
   const handleVerifyOrder = (orderId) => {
     const updated = (orders || []).map(ord => {
-      if (ord.id === orderId) {
+      if (ord && ord.id === orderId) {
         return {
           ...ord,
           status: 'VERIFIED',
@@ -674,13 +682,13 @@ export default function AdminModal({
         };
       }
       return ord;
-    });
+    }).filter(Boolean);
     if (onUpdateOrders) onUpdateOrders(updated);
     try {
       localStorage.setItem('cheap_reels_orders', JSON.stringify(updated));
     } catch (e) {}
     try {
-      realtimeSync.pushUpdate({ orders: updated, config: storeConfig, bundles, visitorStats, activityLogs, updateType: 'ORDERS_UPDATED' });
+      realtimeSync.pushUpdate({ orders: updated, config: storeConfig, bundles: bundles || [], visitorStats, activityLogs, updateType: 'ORDERS_UPDATED', action: 'admin_action' });
     } catch (e) {}
     addLog('ORDERS', 'Payment Verified & Approved', `Order #${orderId} marked as Verified. Added to real verified revenue.`);
     showNotification(`Order #${orderId} verified & approved! Synchronized across all devices.`);
@@ -688,24 +696,70 @@ export default function AdminModal({
 
   const handleRejectOrder = (orderId) => {
     const updated = (orders || []).map(ord => {
-      if (ord.id === orderId) {
+      if (ord && ord.id === orderId) {
         return {
           ...ord,
           status: 'REJECTED',
-          rejectedAt: new Date().toISOString()
+          rejectedAt: new Date().toISOString(),
+          driveLinkUnlocked: false
         };
       }
       return ord;
-    });
+    }).filter(Boolean);
     if (onUpdateOrders) onUpdateOrders(updated);
     try {
       localStorage.setItem('cheap_reels_orders', JSON.stringify(updated));
     } catch (e) {}
     try {
-      realtimeSync.pushUpdate({ orders: updated, config: storeConfig, bundles, visitorStats, activityLogs, updateType: 'ORDERS_UPDATED' });
+      realtimeSync.pushUpdate({ orders: updated, config: storeConfig, bundles: bundles || [], visitorStats, activityLogs, updateType: 'ORDERS_UPDATED', action: 'admin_action' });
     } catch (e) {}
     addLog('ORDERS', 'Payment Rejected', `Order #${orderId} marked as Rejected.`);
     showNotification(`Order #${orderId} marked as rejected.`);
+  };
+
+  const handleDeleteOrder = (orderId) => {
+    if (!window.confirm(`Delete order #${orderId}? This cannot be undone.`)) return;
+    const updated = (orders || []).filter(ord => ord && ord.id !== orderId);
+    if (onUpdateOrders) onUpdateOrders(updated);
+    try {
+      localStorage.setItem('cheap_reels_orders', JSON.stringify(updated));
+    } catch (e) {}
+    try {
+      realtimeSync.pushUpdate({ orders: updated, config: storeConfig, bundles: bundles || [], visitorStats, activityLogs, updateType: 'ORDERS_UPDATED', action: 'admin_action' });
+    } catch (e) {}
+    addLog('ORDERS', 'Order Deleted', `Order #${orderId} deleted by admin.`);
+    showNotification(`Order #${orderId} deleted.`);
+  };
+
+  const handleExportOrdersCSV = () => {
+    const rows = (displayedOrders || []).map(ord => {
+      const bundleNames = (ord.items || []).map(it => it?.title || 'Bundle').join(' | ');
+      const phone = ord.whatsapp || ord.customerPhone || ord.phone || '';
+      const isIntl = (ord.gateway || '').toLowerCase() === 'paypal' || (ord.paymentApp || '').toLowerCase().includes('paypal') || (ord.currency && ord.currency !== 'INR') || Boolean(ord.usdAmount);
+      const amountVal = isIntl ? `${ord.usdAmount || ord.amount || ord.total || 0} ${ord.currency || 'USD'}` : `${ord.total || ord.amount || 0} INR`;
+      return [
+        ord.id || '',
+        ord.status || 'PENDING_VERIFICATION',
+        ord.name || '',
+        phone,
+        ord.email || '',
+        bundleNames,
+        amountVal,
+        ord.paymentApp || ord.gateway || 'UPI QR',
+        ord.utr || ord.paypalOrderId || '',
+        ord.createdAt || ord.verifiedAt || ''
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',');
+    });
+    const header = '"Order ID","Status","Customer","Phone/WhatsApp","Email","Bundles","Amount","Gateway/App","UTR/Ref","Date"';
+    const csv = [header, ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `cheap_reels_orders_${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showNotification(`Exported ${rows.length} order(s) to CSV!`);
   };
 
   // Canvas-based client-side image compression to prevent QuotaExceededError and keep under 150KB
@@ -808,9 +862,9 @@ export default function AdminModal({
     setStoreConfig(updated);
     handleSaveStoreConfig(updated);
 
-    const updatedBundles = bundles.map(b => 
-      b.id === 'bundle-mega-all-in-one' ? { ...b, thumbnail: base64Url } : b
-    );
+    const updatedBundles = (bundles || []).map(b => 
+      b && b.id === 'bundle-mega-all-in-one' ? { ...b, thumbnail: base64Url } : b
+    ).filter(Boolean);
     onUpdateBundles(updatedBundles);
 
     addLog('BRANDING', 'Master Vault Thumbnail Updated', 'All-In-One Master Vault thumbnail photo updated.');
@@ -851,9 +905,17 @@ export default function AdminModal({
       return;
     }
     const hashedPasscode = await computeSHA256(newPasscode.trim());
-    const updated = { ...storeConfig, adminPasscode: hashedPasscode };
+    const updated = { 
+      ...storeConfig, 
+      adminPasscode: hashedPasscode,
+      adminPasscodeHash: hashedPasscode
+    };
     setStoreConfig(updated);
-    handleSaveStoreConfig(updated);
+    await handleSaveStoreConfig(updated);
+    try {
+      sessionStorage.setItem('cheap_reels_admin_auth_token', hashedPasscode);
+      sessionStorage.setItem('cheap_reels_admin_token', hashedPasscode);
+    } catch (err) {}
     setNewPasscode('');
 
     // Automatically revoke all other active sessions across all devices for security
@@ -883,18 +945,20 @@ export default function AdminModal({
 
     const sanitizedBundle = {
       ...editingBundle,
-      title: sanitizeInput(editingBundle.title),
-      subtitle: sanitizeInput(editingBundle.subtitle),
-      category: sanitizeInput(editingBundle.category),
+      title: sanitizeInput(editingBundle.title || ''),
+      subtitle: sanitizeInput(editingBundle.subtitle || ''),
+      category: sanitizeInput(editingBundle.category || 'ai'),
       badge: sanitizeInput(editingBundle.badge || ''),
-      thumbnail: sanitizeInput(editingBundle.thumbnail),
+      price: Math.max(49, Number(editingBundle.price) || 49),
+      originalPrice: Number(editingBundle.originalPrice) || 799,
+      thumbnail: sanitizeInput(editingBundle.thumbnail || ''),
       videoPreview: sanitizeInput(editingBundle.videoPreview || ''),
       driveLink: sanitizeInput(editingBundle.driveLink || '')
     };
 
-    const updatedBundles = bundles.map(b => 
-      b.id === sanitizedBundle.id ? sanitizedBundle : b
-    );
+    const updatedBundles = (bundles || []).map(b => 
+      b && b.id === sanitizedBundle.id ? sanitizedBundle : b
+    ).filter(Boolean);
     onUpdateBundles(updatedBundles);
     try {
       const res = await realtimeSync.pushUpdate({ 
@@ -921,7 +985,7 @@ export default function AdminModal({
 
   const handleConfirmDelete = async () => {
     if (!bundleToDelete) return;
-    const updatedBundles = bundles.filter(b => b.id !== bundleToDelete.id);
+    const updatedBundles = (bundles || []).filter(b => b && b.id !== bundleToDelete.id);
     onUpdateBundles(updatedBundles);
     try {
       const res = await realtimeSync.pushUpdate({ 
@@ -949,9 +1013,9 @@ export default function AdminModal({
     const duplicated = {
       ...bundleToDup,
       id: duplicatedId,
-      title: `${bundleToDup.title} (Copy)`,
+      title: `${bundleToDup.title || 'Bundle'} (Copy)`,
     };
-    const updatedBundles = [duplicated, ...bundles];
+    const updatedBundles = [duplicated, ...(bundles || [])];
     onUpdateBundles(updatedBundles);
     try {
       const res = await realtimeSync.pushUpdate({ 
@@ -981,15 +1045,23 @@ export default function AdminModal({
     }
 
     const newId = 'bundle-' + Date.now();
+    const cleanTitle = sanitizeInput(newBundleData.title.trim());
+    const cleanDriveLink = sanitizeInput(newBundleData.driveLink || '');
     const created = {
       ...newBundleData,
       id: newId,
+      title: cleanTitle,
+      price: Math.max(49, Number(newBundleData.price) || 49),
+      originalPrice: Number(newBundleData.originalPrice) || 799,
+      driveLink: cleanDriveLink,
+      thumbnail: sanitizeInput(newBundleData.thumbnail || ''),
+      videoPreview: sanitizeInput(newBundleData.videoPreview || ''),
       rating: 4.85,
       reviewsCount: 120,
-      links: [{ label: 'Bundle Access Link', url: newBundleData.driveLink }]
+      links: [{ label: 'Bundle Access Link', url: cleanDriveLink }]
     };
 
-    const updatedBundles = [created, ...bundles];
+    const updatedBundles = [created, ...(bundles || [])];
     onUpdateBundles(updatedBundles);
     try {
       const res = await realtimeSync.pushUpdate({ 
@@ -1008,6 +1080,7 @@ export default function AdminModal({
         showNotification(`Database notice: ${res?.error || 'Saved locally'}`);
       }
     } catch (err) {}
+    setNewBundleData(defaultNewBundleState);
     setIsAddingNew(false);
   };
 
@@ -1050,7 +1123,7 @@ export default function AdminModal({
 
   // REAL REVENUE & PAYMENT APPS ANALYTICS (ONLY VERIFIED PAYMENTS COUNT AS REAL REVENUE)
   const revenueStats = useMemo(() => {
-    const allOrders = orders || [];
+    const allOrders = (orders || []).filter(Boolean);
     const verifiedOrders = allOrders.filter(ord => 
       ord.status === 'VERIFIED' || ord.status === 'COMPLETED'
     );
@@ -1095,29 +1168,41 @@ export default function AdminModal({
 
   // Filtered orders for table
   const displayedOrders = useMemo(() => {
-    const all = orders || [];
-    if (orderStatusFilter === 'pending') {
-      return all.filter(o => o.status !== 'VERIFIED' && o.status !== 'COMPLETED' && o.status !== 'REJECTED');
-    }
-    if (orderStatusFilter === 'verified') {
-      return all.filter(o => o.status === 'VERIFIED' || o.status === 'COMPLETED');
-    }
-    if (orderStatusFilter === 'rejected') {
-      return all.filter(o => o.status === 'REJECTED');
-    }
-    return all;
-  }, [orders, orderStatusFilter]);
+    const all = (orders || []).filter(Boolean);
+    const statusFiltered = orderStatusFilter === 'pending'
+      ? all.filter(o => o.status !== 'VERIFIED' && o.status !== 'COMPLETED' && o.status !== 'REJECTED')
+      : orderStatusFilter === 'verified'
+        ? all.filter(o => o.status === 'VERIFIED' || o.status === 'COMPLETED')
+        : orderStatusFilter === 'rejected'
+          ? all.filter(o => o.status === 'REJECTED')
+          : all;
+
+    const q = (orderSearch || '').trim().toLowerCase();
+    if (!q) return statusFiltered;
+    return statusFiltered.filter(o => {
+      const phone = (o.whatsapp || o.customerPhone || o.phone || '').toLowerCase();
+      return (
+        (o.id || '').toLowerCase().includes(q) ||
+        (o.name || '').toLowerCase().includes(q) ||
+        (o.email || '').toLowerCase().includes(q) ||
+        (o.utr || '').toLowerCase().includes(q) ||
+        phone.includes(q)
+      );
+    });
+  }, [orders, orderStatusFilter, orderSearch]);
 
   // Filtered bundles for table (excludes Master Vault which has its dedicated hero offer editor)
   const filteredBundles = useMemo(() => {
-    return bundles.filter(bundle => {
-      if (bundle.id === 'bundle-mega-all-in-one' || bundle.category === 'mega' || (bundle.title && bundle.title.toLowerCase().includes('master vault'))) {
+    const q = (bundleSearch || '').toLowerCase();
+    return (bundles || []).filter(bundle => {
+      if (!bundle) return false;
+      const titleLower = (bundle.title || '').toLowerCase();
+      const idLower = (bundle.id || '').toLowerCase();
+      if (bundle.id === 'bundle-mega-all-in-one' || bundle.category === 'mega' || titleLower.includes('master vault')) {
         return false;
       }
 
-      const matchesSearch = 
-        bundle.title.toLowerCase().includes(bundleSearch.toLowerCase()) ||
-        bundle.id.toLowerCase().includes(bundleSearch.toLowerCase());
+      const matchesSearch = !q || titleLower.includes(q) || idLower.includes(q);
       
       const matchesCategory = categoryFilter === 'all' || bundle.category === categoryFilter;
       
@@ -1259,8 +1344,8 @@ export default function AdminModal({
                 {/* Drawer Vertical Nav List */}
                 <div className="flex-1 overflow-y-auto space-y-1">
                   {[
-                    { id: 'bundles', name: 'Reels Bundles', count: bundles.length, icon: PackagePlus },
-                    { id: 'orders', name: 'Orders & Verify QR', count: orders.filter(o => o.status === 'PENDING_VERIFICATION').length, icon: Receipt, alert: orders.some(o => o.status === 'PENDING_VERIFICATION') },
+                    { id: 'bundles', name: 'Reels Bundles', count: (bundles || []).length, icon: PackagePlus },
+                    { id: 'orders', name: 'Orders & Verify QR', count: (orders || []).filter(o => o && o.status === 'PENDING_VERIFICATION').length, icon: Receipt, alert: (orders || []).some(o => o && o.status === 'PENDING_VERIFICATION') },
                     { id: 'playstore', name: 'Google Play Console', icon: Smartphone },
                     { id: 'searchconsole', name: 'Google Search Console & SEO', icon: Search },
                     { id: 'announcement', name: 'Announcement & Popups', icon: BellRing },
@@ -1270,7 +1355,7 @@ export default function AdminModal({
                     { id: 'visitors', name: 'Real Visitors Traffic', icon: Users },
                     { id: 'branding', name: 'Branding & Passcode', icon: Palette },
                     { id: 'gateways', name: 'Payment Gateways', icon: CreditCard },
-                    { id: 'logs', name: 'Activity Audit Logs', count: activityLogs.length, icon: Activity },
+                    { id: 'logs', name: 'Activity Audit Logs', count: (activityLogs || []).length, icon: Activity },
                     { id: 'sessions', name: 'Sessions & Security', count: activeSessionsCount, icon: ShieldCheck }
                   ].map((tab) => {
                     const IconComp = tab.icon;
@@ -1373,7 +1458,7 @@ export default function AdminModal({
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
                   activeTab === 'bundles' ? 'bg-slate-950 text-amber-400' : 'bg-slate-800 text-slate-300'
                 }`}>
-                  {bundles.length}
+                  {(bundles || []).length}
                 </span>
               </button>
 
@@ -1398,7 +1483,7 @@ export default function AdminModal({
                   <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
                     activeTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-slate-800 text-slate-300'
                   }`}>
-                    {orders.length}
+                    {(orders || []).length}
                   </span>
                 )}
               </button>
@@ -1561,7 +1646,7 @@ export default function AdminModal({
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
                   activeTab === 'logs' ? 'bg-slate-950 text-amber-400' : 'bg-slate-800 text-slate-300'
                 }`}>
-                  {activityLogs.length}
+                  {(activityLogs || []).length}
                 </span>
               </button>
 
@@ -2117,54 +2202,78 @@ export default function AdminModal({
                     </div>
                   </div>
 
-                  {/* QR Payment Verification Filter Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <button
-                        onClick={() => setOrderStatusFilter('all')}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                          orderStatusFilter === 'all'
-                            ? 'bg-slate-950 text-white shadow-xs'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                        }`}
-                      >
-                        All Orders ({orders.length})
-                      </button>
+                  {/* QR Payment Verification Filter, Search & CSV Export Bar */}
+                  <div className="flex flex-col gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          onClick={() => setOrderStatusFilter('all')}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            orderStatusFilter === 'all'
+                              ? 'bg-slate-950 text-white shadow-xs'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          }`}
+                        >
+                          All Orders ({(orders || []).length})
+                        </button>
 
-                      <button
-                        onClick={() => setOrderStatusFilter('pending')}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-                          orderStatusFilter === 'pending'
-                            ? 'bg-amber-500 text-slate-950 shadow-xs'
-                            : 'bg-amber-50 text-amber-900 hover:bg-amber-100 border border-amber-200'
-                        }`}
-                      >
-                        <Clock className="w-3.5 h-3.5 text-amber-700" />
-                        <span>Pending Verification ({revenueStats.pendingCount})</span>
-                      </button>
+                        <button
+                          onClick={() => setOrderStatusFilter('pending')}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
+                            orderStatusFilter === 'pending'
+                              ? 'bg-amber-500 text-slate-950 shadow-xs'
+                              : 'bg-amber-50 text-amber-900 hover:bg-amber-100 border border-amber-200'
+                          }`}
+                        >
+                          <Clock className="w-3.5 h-3.5 text-amber-700" />
+                          <span>Pending Verification ({revenueStats.pendingCount})</span>
+                        </button>
 
-                      <button
-                        onClick={() => setOrderStatusFilter('verified')}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
-                          orderStatusFilter === 'verified'
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-200'
-                        }`}
-                      >
-                        <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Verified & Paid ({revenueStats.verifiedCount})</span>
-                      </button>
+                        <button
+                          onClick={() => setOrderStatusFilter('verified')}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1 ${
+                            orderStatusFilter === 'verified'
+                              ? 'bg-emerald-600 text-white shadow-xs'
+                              : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100 border border-emerald-200'
+                          }`}
+                        >
+                          <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Verified & Paid ({revenueStats.verifiedCount})</span>
+                        </button>
 
-                      <button
-                        onClick={() => setOrderStatusFilter('rejected')}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                          orderStatusFilter === 'rejected'
-                            ? 'bg-rose-600 text-white shadow-xs'
-                            : 'bg-rose-50 text-rose-900 hover:bg-rose-100 border border-rose-200'
-                        }`}
-                      >
-                        Rejected ({revenueStats.rejectedCount})
-                      </button>
+                        <button
+                          onClick={() => setOrderStatusFilter('rejected')}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            orderStatusFilter === 'rejected'
+                              ? 'bg-rose-600 text-white shadow-xs'
+                              : 'bg-rose-50 text-rose-900 hover:bg-rose-100 border border-rose-200'
+                          }`}
+                        >
+                          Rejected ({revenueStats.rejectedCount})
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2 w-full sm:w-auto">
+                        <div className="relative flex-1 sm:w-56">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            placeholder="Search ID, name, UTR, phone..."
+                            value={orderSearch}
+                            onChange={(e) => setOrderSearch(e.target.value)}
+                            className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleExportOrdersCSV}
+                          className="px-3 py-1.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer transition"
+                          title="Export displayed orders to CSV"
+                        >
+                          <Download className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Export CSV</span>
+                        </button>
+                      </div>
                     </div>
 
                     <span className="text-[11px] text-slate-500 font-medium">
@@ -2183,19 +2292,28 @@ export default function AdminModal({
                         const isVerified = ord.status === 'VERIFIED' || ord.status === 'COMPLETED';
                         const isRejected = ord.status === 'REJECTED';
                         const isPending = !isVerified && !isRejected;
-                        const payApp = ord.paymentApp || 'UPI QR';
-                        const rawPhone = (ord.whatsapp || ord.customerPhone || '').replace(/\D/g, '');
-                        const cleanWaPhone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
-                        const isUsd = ord.gateway === 'PayPal' || Boolean(ord.usdAmount);
-                        const paidAmountDisplay = isUsd ? `$${ord.usdAmount || ord.amount || ord.total} USD` : `₹${ord.total || ord.amount}`;
+                        const payApp = ord.paymentApp || ord.gateway || 'UPI QR';
+                        const customerPhone = (ord.whatsapp || ord.customerPhone || ord.phone || '').trim();
+                        const rawPhone = customerPhone.replace(/\D/g, '');
+                        const isIntl = (ord.gateway || '').toLowerCase() === 'paypal' || (ord.paymentApp || '').toLowerCase().includes('paypal') || (ord.currency && ord.currency !== 'INR') || Boolean(ord.usdAmount);
+                        const cleanWaPhone = !isIntl && rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+                        const currencyCode = isIntl ? (ord.currency || 'USD') : 'INR';
+                        const currencySymbol = currencyCode === 'EUR' ? '€' : currencyCode === 'GBP' ? '£' : currencyCode === 'INR' ? '₹' : '$';
+                        const paidAmountDisplay = isIntl
+                          ? `${currencySymbol}${ord.usdAmount || ord.amount || ord.total || 0} ${currencyCode}`
+                          : `₹${ord.total || ord.amount || 0}`;
+                        const bundleTitle = (ord.items && ord.items.length > 0)
+                          ? ord.items.map(it => it?.title || 'Bundle').join(', ')
+                          : (ord.bundleTitle || 'Reels Bundle');
                         const itemsList = (ord.items && ord.items.length > 0)
-                          ? ord.items.map((it, i) => `${i + 1}. *${it.title}*:\n${it.driveLink || 'https://drive.google.com'}`).join('\n\n')
+                          ? ord.items.map((it, i) => `${i + 1}. *${it?.title || 'Bundle'}*:\n${it?.driveLink || 'https://drive.google.com'}`).join('\n\n')
                           : `📁 *YOUR OFFICIAL GOOGLE DRIVE FOLDER ACCESS:*\n${ord.driveLink || 'https://drive.google.com'}`;
+                        const refLabel = isIntl ? `Ref: ${ord.utr || ord.paypalOrderId || ord.id}` : `UTR: ${ord.utr || ord.id}`;
 
                         const sendLinkWaUrl = `https://wa.me/${cleanWaPhone}?text=${encodeURIComponent(
                           `🎉 *ORDER VERIFIED & APPROVED!* 🎉\n\n` +
                           `Hello *${ord.name || 'Customer'}*,\n` +
-                          `Your payment of *${paidAmountDisplay}* (UTR: ${ord.utr || ord.id}) has been verified by Cheap Reels.\n\n` +
+                          `Your payment of *${paidAmountDisplay}* (${refLabel}) has been verified by Cheap Reels.\n\n` +
                           `📁 *YOUR GOOGLE DRIVE ACCESS FOLDER(S):*\n${itemsList}\n\n` +
                           `Enjoy your 1080p Full HD watermark-free reels! Need more packs? Visit: https://www.cheapreels.in`
                         )}`;
@@ -2222,11 +2340,11 @@ export default function AdminModal({
                               </div>
                               <div className="flex items-center justify-between">
                                 <span className="text-slate-500 text-[11px]">Amount & App:</span>
-                                <span className="font-black text-slate-900">₹{ord.total || ord.amount} <span className="text-[10px] font-semibold text-purple-700">({payApp})</span></span>
+                                <span className="font-black text-slate-900">{paidAmountDisplay} <span className="text-[10px] font-semibold text-purple-700">({payApp})</span></span>
                               </div>
                               <div className="flex items-center justify-between bg-slate-50 px-2 py-1.5 rounded-xl border border-slate-200">
-                                <span className="text-[11px] font-bold text-slate-600">UTR:</span>
-                                <span className="font-mono text-xs font-black text-amber-800 select-all">{ord.utr || 'N/A'}</span>
+                                <span className="text-[11px] font-bold text-slate-600">{isIntl ? 'Ref:' : 'UTR:'}</span>
+                                <span className="font-mono text-xs font-black text-amber-800 select-all">{ord.utr || ord.paypalOrderId || 'N/A'}</span>
                               </div>
                               {customerPhone && (
                                 <div className="flex items-center justify-between text-[11px]">
@@ -2248,7 +2366,7 @@ export default function AdminModal({
                               )}
                             </div>
 
-                            <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                            <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2 flex-wrap">
                               {isPending && (
                                 <>
                                   <button
@@ -2267,7 +2385,7 @@ export default function AdminModal({
                                   </button>
                                 </>
                               )}
-                              {isVerified && customerPhone && (
+                              {isVerified && cleanWaPhone && (
                                 <a
                                   href={sendLinkWaUrl}
                                   target="_blank"
@@ -2278,6 +2396,14 @@ export default function AdminModal({
                                   <span>Send Drive Link</span>
                                 </a>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteOrder(ord.id)}
+                                className="p-1.5 bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 rounded-xl transition cursor-pointer"
+                                title="Delete Order"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </div>
                         );
@@ -2313,19 +2439,25 @@ export default function AdminModal({
                               const isRejected = ord.status === 'REJECTED';
                               const isPending = !isVerified && !isRejected;
 
-                              const payApp = ord.paymentApp || 'UPI QR';
-                              const rawPhone = (ord.whatsapp || ord.customerPhone || '').replace(/\D/g, '');
-                              const cleanWaPhone = rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
-                              const isUsd = ord.gateway === 'PayPal' || Boolean(ord.usdAmount);
-                              const paidAmountDisplay = isUsd ? `$${ord.usdAmount || ord.amount || ord.total} USD` : `₹${ord.total || ord.amount}`;
+                              const payApp = ord.paymentApp || ord.gateway || 'UPI QR';
+                              const customerPhone = (ord.whatsapp || ord.customerPhone || ord.phone || '').trim();
+                              const rawPhone = customerPhone.replace(/\D/g, '');
+                              const isIntl = (ord.gateway || '').toLowerCase() === 'paypal' || (ord.paymentApp || '').toLowerCase().includes('paypal') || (ord.currency && ord.currency !== 'INR') || Boolean(ord.usdAmount);
+                              const cleanWaPhone = !isIntl && rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+                              const currencyCode = isIntl ? (ord.currency || 'USD') : 'INR';
+                              const currencySymbol = currencyCode === 'EUR' ? '€' : currencyCode === 'GBP' ? '£' : currencyCode === 'INR' ? '₹' : '$';
+                              const paidAmountDisplay = isIntl
+                                ? `${currencySymbol}${ord.usdAmount || ord.amount || ord.total || 0} ${currencyCode}`
+                                : `₹${ord.total || ord.amount || 0}`;
                               const itemsList = (ord.items && ord.items.length > 0)
-                                ? ord.items.map((it, i) => `${i + 1}. *${it.title}*:\n${it.driveLink || 'https://drive.google.com'}`).join('\n\n')
+                                ? ord.items.map((it, i) => `${i + 1}. *${it?.title || 'Bundle'}*:\n${it?.driveLink || 'https://drive.google.com'}`).join('\n\n')
                                 : `📁 *YOUR OFFICIAL GOOGLE DRIVE FOLDER ACCESS:*\n${ord.driveLink || 'https://drive.google.com'}`;
+                              const refLabel = isIntl ? `Ref: ${ord.utr || ord.paypalOrderId || ord.id}` : `UTR: ${ord.utr || ord.id}`;
 
                               const sendLinkWaUrl = `https://wa.me/${cleanWaPhone}?text=${encodeURIComponent(
                                 `🎉 *ORDER VERIFIED & APPROVED!* 🎉\n\n` +
                                 `Hello *${ord.name || 'Customer'}*,\n` +
-                                `Your payment of *${paidAmountDisplay}* (UTR: ${ord.utr || ord.id}) has been verified by Cheap Reels.\n\n` +
+                                `Your payment of *${paidAmountDisplay}* (${refLabel}) has been verified by Cheap Reels.\n\n` +
                                 `📁 *YOUR GOOGLE DRIVE ACCESS FOLDER(S):*\n${itemsList}\n\n` +
                                 `Enjoy your 1080p Full HD watermark-free reels! Need more packs? Visit: https://www.cheapreels.in`
                               )}`;
@@ -2365,7 +2497,7 @@ export default function AdminModal({
                                   {/* Bundles */}
                                   <td className="px-3 py-2.5 max-w-xs">
                                     <span className="line-clamp-1 font-bold text-slate-800">
-                                      {ord.items?.map(it => it.title).join(', ')}
+                                      {(ord.items || []).map(it => it?.title || 'Bundle').join(', ') || ord.bundleTitle || 'Reels Bundle'}
                                     </span>
                                     <span className="text-[10px] text-slate-500 block">
                                       {ord.items?.length || 1} Bundle(s)
@@ -2374,7 +2506,7 @@ export default function AdminModal({
 
                                   {/* Amount */}
                                   <td className="px-3 py-2.5 font-black text-slate-950 text-sm">
-                                    ₹{ord.total || ord.amount}
+                                    {paidAmountDisplay}
                                   </td>
 
                                   {/* Payment App */}
@@ -2383,6 +2515,7 @@ export default function AdminModal({
                                       payApp.toLowerCase().includes('phonepe') ? 'bg-purple-100 text-purple-800 border border-purple-200' :
                                       payApp.toLowerCase().includes('google') || payApp.toLowerCase().includes('gpay') ? 'bg-blue-100 text-blue-800 border border-blue-200' :
                                       payApp.toLowerCase().includes('paytm') ? 'bg-cyan-100 text-cyan-800 border border-cyan-200' :
+                                      payApp.toLowerCase().includes('paypal') ? 'bg-sky-100 text-sky-800 border border-sky-200' :
                                       'bg-amber-100 text-amber-800 border border-amber-200'
                                     }`}>
                                       {payApp}
@@ -2393,17 +2526,18 @@ export default function AdminModal({
                                   <td className="px-3 py-2.5">
                                     <div className="flex items-center gap-1.5">
                                       <span className="font-mono text-xs font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                                        {ord.utr || '—'}
+                                        {ord.utr || ord.paypalOrderId || '—'}
                                       </span>
-                                      {ord.utr && (
+                                      {(ord.utr || ord.paypalOrderId) && (
                                         <button
                                           type="button"
                                           onClick={() => {
-                                            navigator.clipboard.writeText(ord.utr);
-                                            showNotification(`Copied UTR: ${ord.utr}`);
+                                            const ref = ord.utr || ord.paypalOrderId;
+                                            navigator.clipboard?.writeText(ref);
+                                            showNotification(`Copied Ref: ${ref}`);
                                           }}
                                           className="text-[10px] font-bold text-amber-600 hover:text-amber-800 underline cursor-pointer"
-                                          title="Copy UTR to verify in Bank/UPI App"
+                                          title="Copy UTR/Reference to verify in Bank/UPI App"
                                         >
                                           Copy
                                         </button>
@@ -2438,7 +2572,7 @@ export default function AdminModal({
                                         </>
                                       )}
 
-                                      {isVerified && customerPhone && (
+                                      {isVerified && cleanWaPhone && (
                                         <a
                                           href={sendLinkWaUrl}
                                           target="_blank"
@@ -2450,6 +2584,15 @@ export default function AdminModal({
                                           <span>Send Drive Link</span>
                                         </a>
                                       )}
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteOrder(ord.id)}
+                                        className="p-1.5 bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 rounded-xl transition cursor-pointer"
+                                        title="Delete Order"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
                                     </div>
                                   </td>
                                 </tr>
@@ -2608,7 +2751,7 @@ export default function AdminModal({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
                       <div>
                         <span className="text-xs font-bold text-slate-900 block">
-                          Current Real Purchase Count: <strong className="text-emerald-700">{orders.length} order(s)</strong>
+                          Current Real Purchase Count: <strong className="text-emerald-700">{(orders || []).length} order(s)</strong>
                         </span>
                         <span className="text-[11px] text-slate-500 block">
                           Displays verified customer purchases in a smooth side-scrollable horizontal track on both Mobile &amp; PC.
@@ -4798,7 +4941,7 @@ export default function AdminModal({
                     <label className="block text-xs font-bold text-slate-800 mb-1">Bundle Title</label>
                     <input
                       type="text"
-                      value={editingBundle.title}
+                      value={editingBundle.title || ''}
                       onChange={(e) => setEditingBundle({ ...editingBundle, title: e.target.value })}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-amber-500"
                       required
@@ -4889,7 +5032,8 @@ export default function AdminModal({
                       <label className="block text-xs font-bold text-slate-800 mb-1">Selling Price (₹)</label>
                       <input
                         type="number"
-                        value={editingBundle.price}
+                        min="49"
+                        value={editingBundle.price ?? 49}
                         onChange={(e) => setEditingBundle({ ...editingBundle, price: Number(e.target.value) })}
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-black text-slate-900"
                         required
@@ -4993,7 +5137,7 @@ export default function AdminModal({
                       </label>
                       <input
                         type="text"
-                        value={editingBundle.thumbnail}
+                        value={editingBundle.thumbnail || ''}
                         onChange={(e) => setEditingBundle({ ...editingBundle, thumbnail: e.target.value })}
                         className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono text-slate-700"
                         placeholder="https://..."
@@ -5276,21 +5420,66 @@ export default function AdminModal({
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">Category</label>
+                  <select
+                    value={newBundleData.category || 'ai'}
+                    onChange={(e) => {
+                      const catVal = e.target.value;
+                      const labelMap = {
+                        'ai': 'AI Reels',
+                        'motivation': 'Motivation',
+                        'aesthetic': 'Aesthetic',
+                        'fitness': 'Fitness & Gym',
+                        'sanatan': 'Sanatan / Devotional',
+                        'cars': 'Luxury & Cars',
+                        'finance': 'Finance & Crypto',
+                        'other': 'Other'
+                      };
+                      setNewBundleData({ ...newBundleData, category: catVal, categoryLabel: labelMap[catVal] || catVal });
+                    }}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900"
+                  >
+                    <option value="ai">AI Reels</option>
+                    <option value="motivation">Motivation</option>
+                    <option value="aesthetic">Aesthetic</option>
+                    <option value="fitness">Fitness & Gym</option>
+                    <option value="sanatan">Sanatan / Devotional</option>
+                    <option value="cars">Luxury & Cars</option>
+                    <option value="finance">Finance & Crypto</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">Badge</label>
+                  <input
+                    type="text"
+                    value={newBundleData.badge || ''}
+                    onChange={(e) => setNewBundleData({ ...newBundleData, badge: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-rose-700"
+                    placeholder="POPULAR"
+                  />
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-800 mb-1">Price (₹)</label>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">Price (₹) (Min ₹49)</label>
                   <input
                     type="number"
-                    value={newBundleData.price}
+                    min="49"
+                    value={newBundleData.price ?? 49}
                     onChange={(e) => setNewBundleData({ ...newBundleData, price: Number(e.target.value) })}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-black text-slate-900"
+                    required
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-800 mb-1">Original (₹)</label>
                   <input
                     type="number"
-                    value={newBundleData.originalPrice}
+                    value={newBundleData.originalPrice ?? 799}
                     onChange={(e) => setNewBundleData({ ...newBundleData, originalPrice: Number(e.target.value) })}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-600"
                   />
@@ -5299,11 +5488,49 @@ export default function AdminModal({
                   <label className="block text-xs font-bold text-slate-800 mb-1">Clips Count</label>
                   <input
                     type="text"
-                    value={newBundleData.clipCount}
+                    value={newBundleData.clipCount || ''}
                     onChange={(e) => setNewBundleData({ ...newBundleData, clipCount: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-700 font-bold"
                   />
                 </div>
+              </div>
+
+              {/* Thumbnail Upload / URL */}
+              <div className="flex items-center gap-3">
+                <div className="w-16 h-16 bg-slate-900 rounded-xl overflow-hidden shrink-0 border border-slate-300">
+                  <img src={newBundleData.thumbnail || ''} alt="" className="w-full h-full object-cover" />
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-xl cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Upload Thumbnail</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleImageFileUpload(e, 'new_bundle')}
+                      className="hidden"
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Or paste thumbnail URL..."
+                    value={newBundleData.thumbnail || ''}
+                    onChange={(e) => setNewBundleData({ ...newBundleData, thumbnail: e.target.value })}
+                    className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono text-slate-700"
+                  />
+                </div>
+              </div>
+
+              {/* Demo Video Preview */}
+              <div>
+                <label className="block text-xs font-bold text-slate-800 mb-1">Demo Video Link (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="https://drive.google.com/file/d/... or .mp4"
+                  value={newBundleData.videoPreview || ''}
+                  onChange={(e) => setNewBundleData({ ...newBundleData, videoPreview: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono text-slate-700"
+                />
               </div>
 
               {/* Google Drive Link */}

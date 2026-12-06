@@ -23,7 +23,10 @@ const VALID_ADMIN_HASHES = new Set([
   'b2b90e6ebc104d279ceeee03c39389f3c2c48a0068b4c3c20955fae250e0ef7e'  // Secondary admin hash
 ]);
 if (process.env.ADMIN_AUTH_HASH) {
-  VALID_ADMIN_HASHES.add(process.env.ADMIN_AUTH_HASH);
+  VALID_ADMIN_HASHES.add(process.env.ADMIN_AUTH_HASH.trim().toLowerCase());
+}
+if (process.env.ADMIN_PASSCODE_HASH) {
+  VALID_ADMIN_HASHES.add(process.env.ADMIN_PASSCODE_HASH.trim().toLowerCase());
 }
 
 // In-memory sliding window rate limiting
@@ -44,12 +47,21 @@ function checkRateLimit(ip) {
   return record.count <= MAX_REQUESTS_PER_MINUTE;
 }
 
-// Verify admin authorization header
-function isAuthorizedAdmin(req) {
+// Verify admin authorization header against static hashes, env hashes, and storeData.config.adminPasscodeHash
+function isAuthorizedAdmin(req, storeData = null) {
   const authHeader = req.headers['authorization'] || '';
-  if (!authHeader.startsWith('Bearer ')) return false;
-  const token = authHeader.slice(7).trim();
-  return VALID_ADMIN_HASHES.has(token);
+  if (!/^Bearer\s+/i.test(authHeader)) return false;
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim().toLowerCase();
+  if (!token) return false;
+
+  if (VALID_ADMIN_HASHES.has(token)) return true;
+
+  const customHash = storeData?.config?.adminPasscodeHash || storeData?.config?.adminPasscode;
+  if (typeof customHash === 'string' && /^[a-f0-9]{64}$/i.test(customHash.trim())) {
+    if (customHash.trim().toLowerCase() === token) return true;
+  }
+
+  return false;
 }
 
 const isDemoOrder = (o) => {
@@ -76,6 +88,14 @@ function isValidOrderSchema(o) {
 
 function sanitizeConfigForStorage(conf = {}) {
   const sanitized = { ...conf };
+  // Preserve SHA-256 admin passcode hash in adminPasscodeHash, never store plaintext adminPasscode
+  if (typeof sanitized.adminPasscode === 'string' && /^[a-f0-9]{64}$/i.test(sanitized.adminPasscode.trim())) {
+    sanitized.adminPasscodeHash = sanitized.adminPasscode.trim().toLowerCase();
+  } else if (typeof sanitized.adminPasscodeHash === 'string' && /^[a-f0-9]{64}$/i.test(sanitized.adminPasscodeHash.trim())) {
+    sanitized.adminPasscodeHash = sanitized.adminPasscodeHash.trim().toLowerCase();
+  } else {
+    delete sanitized.adminPasscodeHash;
+  }
   delete sanitized.adminPasscode;
   delete sanitized.telegramToken;
   if (sanitized.razorpay) {
@@ -101,6 +121,10 @@ function sanitizeResponseData(data, isAdmin = false) {
   };
 
   if (!isAdmin) {
+    if (sanitized.config) {
+      delete sanitized.config.adminPasscodeHash;
+      delete sanitized.config.adminPasscode;
+    }
     sanitized.orders = [];
     if (sanitized.visitorStats && typeof sanitized.visitorStats === 'object') {
       sanitized.visitorStats = {
@@ -110,6 +134,7 @@ function sanitizeResponseData(data, isAdmin = false) {
       };
     }
     sanitized.activityLogs = [];
+    sanitized.adminSessions = [];
   }
 
   return sanitized;
@@ -137,13 +162,27 @@ function mergeOrders(existing = [], incoming = [], isAdmin = false) {
       if (map.has(o.id)) {
         if (isAdmin) {
           const prev = map.get(o.id);
+          const prevStatus = String(prev.status || 'PENDING').toUpperCase();
+          const incomingStatus = String(o.status || prevStatus).toUpperCase();
+          // Never revert an Admin-approved (VERIFIED) or rejected (REJECTED) order back to PENDING
+          const resolvedStatus = ((prevStatus === 'VERIFIED' || prevStatus === 'REJECTED') && incomingStatus === 'PENDING')
+            ? prevStatus
+            : incomingStatus;
+
+          let resolvedDriveLinkUnlocked = o.driveLinkUnlocked !== undefined ? o.driveLinkUnlocked : prev.driveLinkUnlocked;
+          if (resolvedStatus === 'VERIFIED') {
+            resolvedDriveLinkUnlocked = o.driveLinkUnlocked !== undefined ? o.driveLinkUnlocked : (prev.driveLinkUnlocked !== undefined ? prev.driveLinkUnlocked : true);
+          } else if (resolvedStatus === 'REJECTED') {
+            resolvedDriveLinkUnlocked = false;
+          }
+
           map.set(o.id, {
             ...prev,
             ...o,
-            status: o.status || prev.status,
-            verifiedAt: o.verifiedAt || prev.verifiedAt,
-            rejectedAt: o.rejectedAt || prev.rejectedAt,
-            driveLinkUnlocked: o.driveLinkUnlocked !== undefined ? o.driveLinkUnlocked : prev.driveLinkUnlocked
+            status: resolvedStatus,
+            verifiedAt: resolvedStatus === 'VERIFIED' ? (o.verifiedAt || prev.verifiedAt || new Date().toISOString()) : (o.verifiedAt ?? prev.verifiedAt ?? null),
+            rejectedAt: resolvedStatus === 'REJECTED' ? (o.rejectedAt || prev.rejectedAt || new Date().toISOString()) : (o.rejectedAt ?? prev.rejectedAt ?? null),
+            driveLinkUnlocked: resolvedDriveLinkUnlocked
           });
         }
       } else {
@@ -263,13 +302,16 @@ export default async function handler(req, res) {
   // =========================================================================
   if (req.method === 'GET') {
     const now = Date.now();
-    const isAdmin = isAuthorizedAdmin(req);
+    const githubWarning = !GITHUB_TOKEN ? 'missing_github_token' : undefined;
 
     // Fast-path: In-memory cache valid within 2 seconds
     if (cacheData && (now - lastCacheTime < CACHE_TTL_MS)) {
+      const isAdmin = isAuthorizedAdmin(req, cacheData);
       return res.status(200).json({
         success: true,
         source: 'memory_cache',
+        githubConfigured: Boolean(GITHUB_TOKEN),
+        ...(githubWarning ? { warning: githubWarning } : {}),
         updatedAt: cacheData.updatedAt,
         data: sanitizeResponseData(cacheData, isAdmin)
       });
@@ -295,10 +337,12 @@ export default async function handler(req, res) {
             if (parsedData && Array.isArray(parsedData.bundles) && parsedData.bundles.length > 0) {
               cacheData = parsedData;
               lastCacheTime = now;
+              const isAdmin = isAuthorizedAdmin(req, parsedData);
 
               return res.status(200).json({
                 success: true,
                 source: 'github_central_db',
+                githubConfigured: true,
                 updatedAt: parsedData.updatedAt,
                 data: sanitizeResponseData(parsedData, isAdmin)
               });
@@ -314,9 +358,12 @@ export default async function handler(req, res) {
 
     // Secondary fallback: Existing memory cache
     if (cacheData) {
+      const isAdmin = isAuthorizedAdmin(req, cacheData);
       return res.status(200).json({
         success: true,
         source: 'stale_cache',
+        githubConfigured: Boolean(GITHUB_TOKEN),
+        ...(githubWarning ? { warning: githubWarning } : {}),
         updatedAt: cacheData.updatedAt,
         data: sanitizeResponseData(cacheData, isAdmin)
       });
@@ -327,9 +374,12 @@ export default async function handler(req, res) {
     if (localFallback) {
       cacheData = localFallback;
       lastCacheTime = now;
+      const isAdmin = isAuthorizedAdmin(req, localFallback);
       return res.status(200).json({
         success: true,
         source: 'bundled_disk_fallback',
+        githubConfigured: Boolean(GITHUB_TOKEN),
+        ...(githubWarning ? { warning: githubWarning } : {}),
         updatedAt: localFallback.updatedAt,
         data: sanitizeResponseData(localFallback, isAdmin)
       });
@@ -338,6 +388,8 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       source: 'initial_empty',
+      githubConfigured: Boolean(GITHUB_TOKEN),
+      ...(githubWarning ? { warning: githubWarning } : {}),
       data: null
     });
   }
@@ -355,20 +407,6 @@ export default async function handler(req, res) {
       }
       if (!payload || typeof payload !== 'object') {
         return res.status(400).json({ success: false, error: 'Empty or invalid JSON payload' });
-      }
-
-      const isAdmin = isAuthorizedAdmin(req);
-
-      // Access Control: Modifying store config or bundle catalog requires verified admin token
-      const attemptsAdminConfig = Boolean(payload.config);
-      const attemptsAdminBundles = Boolean(payload.bundles && Array.isArray(payload.bundles) && payload.bundles.length > 0);
-      const isExplicitAdminAction = payload.action === 'admin_action';
-
-      if ((attemptsAdminConfig || attemptsAdminBundles || isExplicitAdminAction) && !isAdmin) {
-        return res.status(403).json({
-          success: false,
-          error: 'Forbidden: Admin authentication token required to modify store config or bundle catalog.'
-        });
       }
 
       const fetchPrimaryState = async () => {
@@ -398,12 +436,30 @@ export default async function handler(req, res) {
         return { baseData, sha };
       };
 
+      // 1. Fetch current remote state so custom config.adminPasscodeHash can be validated
+      const { baseData: initialBase, sha: initialSha } = await fetchPrimaryState();
+      const isAdmin = isAuthorizedAdmin(req, initialBase);
+
+      // Access Control: Modifying store config, bundle catalog, or admin sessions requires verified admin token
+      const attemptsAdminConfig = Boolean(payload.config);
+      const attemptsAdminBundles = Boolean(payload.bundles && Array.isArray(payload.bundles) && payload.bundles.length > 0);
+      const attemptsAdminSessions = Boolean(payload.adminSessions && Array.isArray(payload.adminSessions));
+      const isExplicitAdminAction = payload.action === 'admin_action';
+
+      if ((attemptsAdminConfig || attemptsAdminBundles || attemptsAdminSessions || isExplicitAdminAction) && !isAdmin) {
+        return res.status(403).json({
+          success: false,
+          error: 'Forbidden: Admin authentication token required to modify store config or bundle catalog.'
+        });
+      }
+
       const buildUpdatedData = (baseData, timestamp) => {
         const existingConfig = baseData?.config || {};
         const existingBundles = baseData?.bundles || [];
         const existingOrders = baseData?.orders || [];
         const existingStats = baseData?.visitorStats || {};
         const existingLogs = baseData?.activityLogs || [];
+        const existingSessions = baseData?.adminSessions || [];
 
         const mergedConfig = (isAdmin && payload.config)
           ? sanitizeConfigForStorage({ ...existingConfig, ...payload.config })
@@ -416,6 +472,9 @@ export default async function handler(req, res) {
         const mergedOrders = mergeOrders(existingOrders, payload.orders || [], isAdmin);
         const mergedStats = mergeVisitorStats(existingStats, payload.visitorStats || {});
         const mergedLogs = mergeActivityLogs(existingLogs, payload.activityLogs || [], isAdmin);
+        const mergedSessions = (isAdmin && Array.isArray(payload.adminSessions))
+          ? payload.adminSessions.slice(0, 30)
+          : existingSessions;
 
         return {
           version: '2.0',
@@ -426,12 +485,11 @@ export default async function handler(req, res) {
           bundles: mergedBundles,
           orders: mergedOrders,
           visitorStats: mergedStats,
-          activityLogs: mergedLogs
+          activityLogs: mergedLogs,
+          adminSessions: mergedSessions
         };
       };
 
-      // 1. Fetch current file SHA from GitHub Primary Repository
-      const { baseData: initialBase, sha: initialSha } = await fetchPrimaryState();
       const nowTimestamp = Date.now();
       let updatedData = buildUpdatedData(initialBase, nowTimestamp);
 
@@ -439,10 +497,21 @@ export default async function handler(req, res) {
       cacheData = updatedData;
       lastCacheTime = nowTimestamp;
 
-      // 4. Commit updated data to Central Database (GitHub API) only for Admin changes or Orders
+      // 4. Commit updated data to Central Database (GitHub API) for Admin changes or Orders
       let commitConfirmed = false;
       let commitError = null;
-      const shouldCommitToGit = isAdmin || payload.updateType === 'ORDERS_UPDATED' || payload.action === 'customer_order_verified';
+      const shouldCommitToGit = isAdmin ||
+        payload.updateType === 'ORDERS_UPDATED' ||
+        payload.action === 'customer_order_verified' ||
+        (Array.isArray(payload.orders) && payload.orders.length > 0);
+
+      if (shouldCommitToGit && !GITHUB_TOKEN) {
+        return res.status(503).json({
+          success: false,
+          code: 'missing_github_token',
+          error: 'Server configuration error: GITHUB_TOKEN environment variable is missing on Vercel. Changes cannot be saved permanently.'
+        });
+      }
 
       if (GITHUB_TOKEN && shouldCommitToGit) {
         const commitToPrimary = async (dataToWrite, sha) => {

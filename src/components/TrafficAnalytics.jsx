@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Activity,
   Users,
@@ -17,7 +17,8 @@ import {
   Calendar,
   Radio,
   Layers,
-    ExternalLink,
+  Sparkles,
+  ExternalLink,
   MapPin,
   CheckCircle2
 } from 'lucide-react';
@@ -63,34 +64,58 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
   const [lastRefreshedAt, setLastRefreshedAt] = useState(new Date());
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const refreshTimerRef = useRef(null);
+  const isFirstRenderRef = useRef(true);
 
   // Compute metrics from real recorded analytics
   const metrics = useMemo(() => {
-    return computeAnalyticsMetrics(timeRange);
+    return computeAnalyticsMetrics(timeRange) || {};
   }, [timeRange, refreshTrigger]);
+
+  const liveVisitorsList = metrics.liveVisitorsList || [];
+  const chartData = metrics.chartData || [];
+  const trafficSources = metrics.trafficSources || [];
+  const devices = metrics.devices || { Mobile: 0, Desktop: 0, Tablet: 0 };
+  const countries = metrics.countries || [];
+  const topPages = metrics.topPages || [];
+  const maxChartVal = useMemo(
+    () => (chartData.length > 0 ? Math.max(...chartData.map((b) => Math.max(b.views || 0, b.visitors || 0, 1))) : 1),
+    [chartData]
+  );
 
   // Auto-refresh countdown every second
   useEffect(() => {
     if (!autoRefresh) return;
     const timer = setInterval(() => {
-      setRefreshCountdown((prev) => {
-        if (prev <= 1) {
-          setRefreshTrigger((c) => c + 1);
-          setLastRefreshedAt(new Date());
-          return 6;
-        }
-        return prev - 1;
-      });
+      setRefreshCountdown((prev) => (prev <= 1 ? 6 : prev - 1));
     }, 1000);
     return () => clearInterval(timer);
   }, [autoRefresh]);
+
+  useEffect(() => {
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      return;
+    }
+    if (autoRefresh && refreshCountdown === 6) {
+      setRefreshTrigger((c) => c + 1);
+      setLastRefreshedAt(new Date());
+    }
+  }, [autoRefresh, refreshCountdown]);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    };
+  }, []);
 
   const handleManualRefresh = () => {
     setIsRefreshing(true);
     setRefreshTrigger((c) => c + 1);
     setLastRefreshedAt(new Date());
     setRefreshCountdown(6);
-    setTimeout(() => {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    refreshTimerRef.current = setTimeout(() => {
       setIsRefreshing(false);
     }, 400);
   };
@@ -164,7 +189,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
                 Online Right Now
               </span>
               <div className="text-3xl font-black text-emerald-400 flex items-baseline gap-1.5">
-                {metrics.activeVisitorsCount}
+                {metrics.activeVisitorsCount ?? 0}
                 <span className="text-xs font-semibold text-slate-400">visitors</span>
               </div>
               <span className="text-[10px] text-emerald-300/80 font-medium">
@@ -182,11 +207,11 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
                 Today's Visitors
               </span>
               <div className="text-3xl font-black text-amber-400 flex items-baseline gap-1.5">
-                {metrics.todayVisitors}
+                {metrics.todayVisitors ?? 0}
                 <span className="text-xs font-semibold text-slate-400">unique</span>
               </div>
               <span className="text-[10px] text-slate-400 font-medium">
-                Yesterday: {metrics.yesterdayVisitors} unique
+                Yesterday: {metrics.yesterdayVisitors ?? 0} unique
               </span>
             </div>
           </div>
@@ -200,10 +225,10 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
                 Avg Engagement Time
               </span>
               <div className="text-3xl font-black text-indigo-300">
-                {metrics.avgEngagementTime}
+                {metrics.avgEngagementTime || '0s'}
               </div>
               <span className="text-[10px] text-slate-400 font-medium">
-                Bounce Rate: {metrics.bounceRate}%
+                Bounce Rate: {metrics.bounceRate ?? 0}%
               </span>
             </div>
           </div>
@@ -215,7 +240,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
               <h3 className="text-xs font-extrabold text-slate-300 uppercase tracking-wider">
-                Active Visitors on Site ({metrics.liveVisitorsList.length})
+                Active Visitors on Site ({liveVisitorsList.length})
               </h3>
             </div>
             <span className="text-[10px] text-slate-400">
@@ -223,7 +248,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             </span>
           </div>
 
-          {metrics.liveVisitorsList.length === 0 ? (
+          {liveVisitorsList.length === 0 ? (
             <div className="p-6 rounded-2xl bg-white/5 border border-white/10 text-center">
               <Radio className="w-8 h-8 text-slate-500 mx-auto mb-2 opacity-60" />
               <p className="text-xs font-semibold text-slate-300">
@@ -235,9 +260,9 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             </div>
           ) : (
             <div className="divide-y divide-white/5 border border-white/10 rounded-2xl overflow-hidden bg-black/30">
-              {metrics.liveVisitorsList.map((v) => (
+              {liveVisitorsList.map((v, idx) => (
                 <div
-                  key={v.visitorId}
+                  key={v.visitorId || idx}
                   className="p-3.5 hover:bg-white/5 transition flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
                 >
                   <div className="flex items-start sm:items-center gap-3">
@@ -340,7 +365,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             <Users className="w-4 h-4 text-amber-500" />
           </div>
           <h4 className="text-2xl font-black text-slate-900 mt-1">
-            {metrics.uniqueVisitors.toLocaleString()}
+            {(metrics.uniqueVisitors ?? 0).toLocaleString()}
           </h4>
           <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-1 mt-0.5">
             <CheckCircle2 className="w-3 h-3" />
@@ -354,7 +379,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             <Eye className="w-4 h-4 text-blue-500" />
           </div>
           <h4 className="text-2xl font-black text-slate-900 mt-1">
-            {metrics.totalPageViews.toLocaleString()}
+            {(metrics.totalPageViews ?? 0).toLocaleString()}
           </h4>
           <span className="text-[10px] text-slate-500 font-medium mt-0.5">
             Total impressions in range
@@ -367,7 +392,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             <Layers className="w-4 h-4 text-purple-500" />
           </div>
           <h4 className="text-2xl font-black text-slate-900 mt-1">
-            {metrics.totalSessions.toLocaleString()}
+            {(metrics.totalSessions ?? 0).toLocaleString()}
           </h4>
           <span className="text-[10px] text-slate-500 font-medium mt-0.5">
             30-minute visitor windows
@@ -380,7 +405,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             <TrendingUp className="w-4 h-4 text-rose-500" />
           </div>
           <h4 className="text-2xl font-black text-slate-900 mt-1">
-            {metrics.bounceRate}%
+            {metrics.bounceRate ?? 0}%
           </h4>
           <span className="text-[10px] text-slate-500 font-medium mt-0.5">
             Single-page visits
@@ -392,7 +417,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             Today's Visitors
           </span>
           <h4 className="text-xl font-black text-slate-900 mt-1">
-            {metrics.todayVisitors.toLocaleString()}
+            {(metrics.todayVisitors ?? 0).toLocaleString()}
           </h4>
           <span className="text-[10px] text-slate-500 font-medium">Since 12:00 AM today</span>
         </div>
@@ -402,7 +427,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             Yesterday's Visitors
           </span>
           <h4 className="text-xl font-black text-slate-900 mt-1">
-            {metrics.yesterdayVisitors.toLocaleString()}
+            {(metrics.yesterdayVisitors ?? 0).toLocaleString()}
           </h4>
           <span className="text-[10px] text-slate-500 font-medium">Full previous day</span>
         </div>
@@ -412,7 +437,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             Last 7 Days
           </span>
           <h4 className="text-xl font-black text-slate-900 mt-1">
-            {metrics.last7DaysVisitors.toLocaleString()}
+            {(metrics.last7DaysVisitors ?? 0).toLocaleString()}
           </h4>
           <span className="text-[10px] text-slate-500 font-medium">Weekly visitors</span>
         </div>
@@ -422,7 +447,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             Last 30 Days (Monthly)
           </span>
           <h4 className="text-xl font-black text-slate-900 mt-1">
-            {metrics.last30DaysVisitors.toLocaleString()}
+            {(metrics.last30DaysVisitors ?? 0).toLocaleString()}
           </h4>
           <span className="text-[10px] text-slate-500 font-medium">Monthly visitors</span>
         </div>
@@ -437,11 +462,11 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
           <div className="flex items-center gap-4 text-xs font-bold">
             <span className="text-emerald-700 flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-              New: {metrics.newVisitorsCount} ({pct(metrics.newVisitorsCount, metrics.uniqueVisitors)}%)
+              New: {metrics.newVisitorsCount ?? 0} ({pct(metrics.newVisitorsCount ?? 0, metrics.uniqueVisitors ?? 0)}%)
             </span>
             <span className="text-indigo-700 flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-              Returning: {metrics.returningVisitorsCount} ({pct(metrics.returningVisitorsCount, metrics.uniqueVisitors)}%)
+              Returning: {metrics.returningVisitorsCount ?? 0} ({pct(metrics.returningVisitorsCount ?? 0, metrics.uniqueVisitors ?? 0)}%)
             </span>
           </div>
         </div>
@@ -449,13 +474,13 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
         <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex">
           <div
             className="bg-emerald-500 transition-all duration-500"
-            style={{ width: `${pct(metrics.newVisitorsCount, metrics.uniqueVisitors)}%` }}
-            title={`New Visitors: ${metrics.newVisitorsCount}`}
+            style={{ width: `${pct(metrics.newVisitorsCount ?? 0, metrics.uniqueVisitors ?? 0)}%` }}
+            title={`New Visitors: ${metrics.newVisitorsCount ?? 0}`}
           />
           <div
             className="bg-indigo-500 transition-all duration-500"
-            style={{ width: `${pct(metrics.returningVisitorsCount, metrics.uniqueVisitors)}%` }}
-            title={`Returning Visitors: ${metrics.returningVisitorsCount}`}
+            style={{ width: `${pct(metrics.returningVisitorsCount ?? 0, metrics.uniqueVisitors ?? 0)}%` }}
+            title={`Returning Visitors: ${metrics.returningVisitorsCount ?? 0}`}
           />
         </div>
       </div>
@@ -488,7 +513,7 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
         </div>
 
         {/* Dynamic Chart Display */}
-        {metrics.chartData.length === 0 || metrics.chartData.every((d) => d.views === 0) ? (
+        {chartData.length === 0 || chartData.every((d) => d.views === 0) ? (
           <div className="py-12 text-center text-slate-400">
             <BarChart2 className="w-8 h-8 mx-auto mb-2 opacity-50" />
             <p className="text-xs font-semibold text-slate-600">No chart traffic recorded in this date range.</p>
@@ -497,12 +522,9 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
         ) : (
           <div className="space-y-2">
             <div className="h-56 w-full flex items-end gap-1.5 sm:gap-2 pt-6 px-1">
-              {metrics.chartData.map((d, idx) => {
-                const maxVal = Math.max(
-                  ...metrics.chartData.map((b) => Math.max(b.views, b.visitors, 1))
-                );
-                const viewHeight = Math.max(Math.round((d.views / maxVal) * 100), d.views > 0 ? 8 : 2);
-                const visitorHeight = Math.max(Math.round((d.visitors / maxVal) * 100), d.visitors > 0 ? 8 : 2);
+              {chartData.map((d, idx) => {
+                const viewHeight = Math.max(Math.round((d.views / maxChartVal) * 100), d.views > 0 ? 8 : 2);
+                const visitorHeight = Math.max(Math.round((d.visitors / maxChartVal) * 100), d.visitors > 0 ? 8 : 2);
 
                 return (
                   <div
@@ -535,13 +557,13 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
 
             {/* X-Axis Labels */}
             <div className="flex justify-between text-[10px] font-bold text-slate-400 pt-2 border-t border-slate-100 px-1 overflow-x-auto">
-              {metrics.chartData.map((d, i) => {
+              {chartData.map((d, i) => {
                 // Show every nth label on mobile to avoid overcrowding
                 const showLabel =
-                  metrics.chartData.length <= 12 ||
+                  chartData.length <= 12 ||
                   i === 0 ||
-                  i === metrics.chartData.length - 1 ||
-                  i % Math.ceil(metrics.chartData.length / 8) === 0;
+                  i === chartData.length - 1 ||
+                  i % Math.ceil(chartData.length / 8) === 0;
 
                 return (
                   <span key={i} className={`text-center ${showLabel ? 'visible' : 'invisible'}`}>
@@ -564,12 +586,12 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
               Traffic Sources & Channels
             </h3>
             <span className="text-[11px] font-bold text-slate-500">
-              {metrics.trafficSources.length} Channels Recorded
+              {trafficSources.length} Channels Recorded
             </span>
           </div>
 
           <div className="space-y-2.5">
-            {metrics.trafficSources.map((s, idx) => (
+            {trafficSources.map((s, idx) => (
               <div key={idx} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-slate-800">{s.name}</span>
@@ -603,10 +625,10 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
                 <Smartphone className="w-5 h-5 text-purple-600 mx-auto mb-1" />
                 <span className="text-[10px] font-bold text-purple-800 uppercase">Mobile</span>
                 <div className="text-lg font-black text-purple-950 mt-0.5">
-                  {metrics.devices.Mobile}
+                  {devices.Mobile ?? 0}
                 </div>
                 <span className="text-[10px] text-purple-700 font-semibold">
-                  {pct(metrics.devices.Mobile, metrics.totalPageViews)}%
+                  {pct(devices.Mobile ?? 0, metrics.totalPageViews ?? 0)}%
                 </span>
               </div>
 
@@ -614,10 +636,10 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
                 <Monitor className="w-5 h-5 text-emerald-600 mx-auto mb-1" />
                 <span className="text-[10px] font-bold text-emerald-800 uppercase">Desktop</span>
                 <div className="text-lg font-black text-emerald-950 mt-0.5">
-                  {metrics.devices.Desktop}
+                  {devices.Desktop ?? 0}
                 </div>
                 <span className="text-[10px] text-emerald-700 font-semibold">
-                  {pct(metrics.devices.Desktop, metrics.totalPageViews)}%
+                  {pct(devices.Desktop ?? 0, metrics.totalPageViews ?? 0)}%
                 </span>
               </div>
 
@@ -625,10 +647,10 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
                 <Tablet className="w-5 h-5 text-blue-600 mx-auto mb-1" />
                 <span className="text-[10px] font-bold text-blue-800 uppercase">Tablet</span>
                 <div className="text-lg font-black text-blue-950 mt-0.5">
-                  {metrics.devices.Tablet}
+                  {devices.Tablet ?? 0}
                 </div>
                 <span className="text-[10px] text-blue-700 font-semibold">
-                  {pct(metrics.devices.Tablet, metrics.totalPageViews)}%
+                  {pct(devices.Tablet ?? 0, metrics.totalPageViews ?? 0)}%
                 </span>
               </div>
             </div>
@@ -641,11 +663,11 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
               Country & Regional Visitors
             </h3>
 
-            {metrics.countries.length === 0 ? (
+            {countries.length === 0 ? (
               <p className="text-xs text-slate-400 py-2 text-center">No geographical data recorded yet.</p>
             ) : (
               <div className="space-y-2">
-                {metrics.countries.map((c, i) => (
+                {countries.map((c, i) => (
                   <div key={i} className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <span className="text-base">{countryFlag(c.countryCode)}</span>
@@ -676,11 +698,11 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
             </p>
           </div>
           <span className="text-[11px] font-bold text-slate-500">
-            {metrics.topPages.length} Pages Tracked
+            {topPages.length} Pages Tracked
           </span>
         </div>
 
-        {metrics.topPages.length === 0 ? (
+        {topPages.length === 0 ? (
           <p className="text-xs text-slate-400 py-6 text-center font-medium">
             Waiting for page navigation events to be recorded...
           </p>
@@ -697,17 +719,17 @@ export default function TrafficAnalytics({ visitorStats, onSyncWithCloud }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {metrics.topPages.map((p, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50/80 transition">
+                {topPages.map((p, idx) => (
+                  <tr key={p.page || idx} className="hover:bg-slate-50/80 transition">
                     <td className="py-2.5 px-3">
                       <div className="font-mono font-bold text-slate-900">{p.page}</div>
                       <div className="text-[10px] text-slate-500 font-medium">{p.title}</div>
                     </td>
                     <td className="py-2.5 px-3 text-right font-black text-slate-900">
-                      {p.pageViews.toLocaleString()}
+                      {(p.pageViews ?? 0).toLocaleString()}
                     </td>
                     <td className="py-2.5 px-3 text-right font-bold text-slate-700">
-                      {p.uniqueVisitors.toLocaleString()}
+                      {(p.uniqueVisitors ?? 0).toLocaleString()}
                     </td>
                     <td className="py-2.5 px-3 text-right font-mono text-slate-600">
                       {p.avgEngagementFormatted}

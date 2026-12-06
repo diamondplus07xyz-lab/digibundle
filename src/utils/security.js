@@ -83,14 +83,30 @@ export function isSecretAdminRoute(token) {
 export async function computeSHA256(message) {
   if (!message) return '';
   try {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(message);
-    const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    if (typeof window !== 'undefined' && window.crypto && window.crypto.subtle) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(message);
+      const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    return sha256Sync(message);
   } catch (err) {
     return sha256Sync(message);
   }
+}
+
+/**
+ * Stores verified admin SHA-256 auth token in sessionStorage for /api/sync Bearer auth
+ */
+export function storeAdminAuthToken(tokenHash) {
+  if (!tokenHash || typeof window === 'undefined') return;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem('cheap_reels_admin_token', tokenHash);
+      sessionStorage.setItem('cheap_reels_admin_auth_token', tokenHash);
+    }
+  } catch (e) {}
 }
 
 /**
@@ -103,14 +119,19 @@ export async function verifyAdminPasscode(inputPassword, storedConfigPasscode) {
 
   // When a custom storedConfigPasscode is set, verify strictly against it (never accept DEFAULT_ADMIN_HASH)
   if (storedConfigPasscode) {
-    if (inputHash === storedConfigPasscode) return true;
-    // Backward compatibility for plain text transition
-    if (inputPassword === storedConfigPasscode) return true;
+    if (inputHash === storedConfigPasscode || inputPassword === storedConfigPasscode) {
+      storeAdminAuthToken(inputHash);
+      return true;
+    }
     return false;
   }
 
   // Fallback to default admin hash only when no custom passcode is configured
-  return inputHash === DEFAULT_ADMIN_HASH;
+  if (inputHash === DEFAULT_ADMIN_HASH) {
+    storeAdminAuthToken(inputHash);
+    return true;
+  }
+  return false;
 }
 
 /**

@@ -13,7 +13,7 @@ import {
   FileCode, 
   Check, 
   Copy, 
-  
+  Sparkles, 
   Play, 
   Layers, 
   ArrowRight,
@@ -31,18 +31,30 @@ export default function GooglePlayConsolePublisher({ storeConfig, onUpdateConfig
   const [subTab, setSubTab] = useState('app_config'); // 'app_config' | 'package_builder' | 'assetlinks' | 'api_publisher' | 'listing_kit'
   
   // Local editable playstore configuration
-  const playConfig = storeConfig?.playStore || {};
-  const [appName, setAppName] = useState(playConfig.appName || storeConfig?.storeName || 'DigiBundle - 2,50,000+ Viral HD Reels');
-  const [shortName, setShortName] = useState(playConfig.shortName || 'DigiBundle');
+  const safeConfig = storeConfig || {};
+  const playConfig = safeConfig.playStore || {};
+  const [appName, setAppName] = useState(playConfig.appName || safeConfig.storeName || 'Cheap Reels - 2,50,000+ Viral HD Reels');
+  const [shortName, setShortName] = useState(playConfig.shortName || 'Cheap Reels');
   const [packageName, setPackageName] = useState(playConfig.packageName || 'com.cheapreels.app');
   const [versionCode, setVersionCode] = useState(playConfig.versionCode || 1);
   const [versionName, setVersionName] = useState(playConfig.versionName || '1.0.0');
-  const [targetUrl, setTargetUrl] = useState(playConfig.targetUrl || 'https://digibundle.vercel.app/');
+  const [targetUrl, setTargetUrl] = useState(playConfig.targetUrl || 'https://www.cheapreels.in/');
   const [themeColor, setThemeColor] = useState(playConfig.themeColor || '#0f172a');
   const [bgColor, setBgColor] = useState(playConfig.bgColor || '#020617');
   const [sha256Fingerprint, setSha256Fingerprint] = useState(
     playConfig.sha256Fingerprint || '14:6D:E9:7F:02:4F:9E:57:A8:14:0E:65:05:43:A0:97:78:B2:7A:B4:42:07:4E:AC:8D:1A:03:79:F0:84:7B:69'
   );
+
+  // Normalized target URL (always ends with a single slash) and parsed hostname
+  const normalizedTargetUrl = `${(targetUrl || 'https://www.cheapreels.in/').replace(/\/+$/, '')}/`;
+  const targetHost = (() => {
+    try {
+      return new URL(normalizedTargetUrl).hostname;
+    } catch {
+      return 'www.cheapreels.in';
+    }
+  })();
+  const privacyPolicyUrl = `${normalizedTargetUrl}privacy.html`;
 
   // Google Play Developer API publishing state
   const [serviceAccountEmail, setServiceAccountEmail] = useState(playConfig.serviceAccountEmail || '');
@@ -81,9 +93,11 @@ export default function GooglePlayConsolePublisher({ storeConfig, onUpdateConfig
       ...overrides
     };
 
-    onUpdateConfig({
-      playStore: updatedPlayStore
-    });
+    if (onUpdateConfig) {
+      onUpdateConfig({
+        playStore: updatedPlayStore
+      });
+    }
   };
 
   const handleSaveAndSync = () => {
@@ -93,7 +107,7 @@ export default function GooglePlayConsolePublisher({ storeConfig, onUpdateConfig
       packageName,
       versionCode,
       versionName,
-      targetUrl,
+      targetUrl: normalizedTargetUrl,
       themeColor,
       bgColor,
       sha256Fingerprint,
@@ -102,21 +116,47 @@ export default function GooglePlayConsolePublisher({ storeConfig, onUpdateConfig
       selectedTrack,
       releaseNotes
     };
-    onUpdateConfig({ playStore: updatedPlayStore });
+    if (onUpdateConfig) {
+      onUpdateConfig({ playStore: updatedPlayStore });
+    }
     if (onSaveConfig) {
-      onSaveConfig({ ...storeConfig, playStore: updatedPlayStore });
+      onSaveConfig({ ...safeConfig, playStore: updatedPlayStore });
     }
     if (addLog) {
       addLog('PLAY_STORE', 'Google Play Config Updated', `Play Store app configuration saved. Package: ${packageName}, Version: ${versionName} (${versionCode})`);
     }
   };
 
-  const copyToClipboard = (text, key) => {
+  const copyToClipboard = async (text, key) => {
     try {
-      navigator.clipboard.writeText(text);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(''), 2500);
-    } catch (e) {}
+    } catch (e) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        setCopiedKey(key);
+        setTimeout(() => setCopiedKey(''), 2500);
+      } catch (err) {}
+    }
   };
 
   // Test Live AssetLinks file
@@ -200,7 +240,7 @@ export default function GooglePlayConsolePublisher({ storeConfig, onUpdateConfig
             
             <meta-data
                 android:name="android.support.customtabs.trusted.DEFAULT_URL"
-                android:value="${targetUrl}" />
+                android:value="${normalizedTargetUrl}" />
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -213,7 +253,7 @@ export default function GooglePlayConsolePublisher({ storeConfig, onUpdateConfig
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="digibundle.vercel.app" />
+                    android:host="${targetHost}" />
             </intent-filter>
         </activity>
     </application>
@@ -256,7 +296,7 @@ dependencies {
 }`;
 
       // 3. Root build.gradle & settings
-      const rootGradle = `// Top-level build file for DigiBundle Android TWA
+      const rootGradle = `// Top-level build file for Cheap Reels Android TWA
 buildscript {
     repositories {
         google()
@@ -288,7 +328,7 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "DigiBundleApp"
+rootProject.name = "CheapReelsApp"
 include ':app'`;
 
       // 4. assetlinks.json
@@ -305,18 +345,18 @@ include ':app'`;
 
       // 5. Store listing description
       const listingTxt = `APP TITLE (Max 30 chars):
-DigiBundle - Viral Video Bundles
+Cheap Reels - Viral Video Bundles
 
 SHORT DESCRIPTION (Max 80 chars):
 Download 2,50,000+ viral 1080p Full HD vertical reels with instant Drive access.
 
 FULL DESCRIPTION (Formatted for Google Play Console):
-Welcome to DigiBundle — India's #1 Most Affordable Ready-to-Post HD Reels Store!
+Welcome to Cheap Reels — India's #1 Most Affordable Ready-to-Post HD Reels Store!
 
 ⚡ OVER 2,50,000+ VIRAL READY-TO-POST REELS ⚡
 Are you looking to grow your Instagram Theme Page, YouTube Shorts, or TikTok channel to 100K+ followers without showing your face? 
 
-DigiBundle delivers high-converting, premium-quality vertical video bundles starting at just ₹29!
+Cheap Reels delivers high-converting, premium-quality vertical video bundles priced from ₹49–₹299 (including GTA 6 Reels at ₹99)!
 
 🌟 KEY APP FEATURES:
 • Instant Google Drive Access: Get lifetime cloud folder access within seconds.
@@ -338,9 +378,9 @@ Seamless UPI QR payment verification via PhonePe, Google Pay, Paytm, Navi, and B
 📞 DEDICATED WHATSAPP CUSTOMER SUPPORT:
 Direct 24/7 helpline available via WhatsApp (+91 7017324978).
 
-Official Website: ${targetUrl}
-Privacy Policy: ${targetUrl}privacy.html
-Support Email: support@digibundle.in`;
+Official Website: ${normalizedTargetUrl}
+Privacy Policy: ${privacyPolicyUrl}
+Support Email: reelscheap@gmail.com`;
 
       // 6. Step-by-Step Guide
       const guideMd = `# GOOGLE PLAY CONSOLE SUBMISSION GUIDE (CHEAP REELS)
@@ -363,7 +403,7 @@ Follow these exact steps:
 ### STEP 3: Generate Signed App Bundle (.AAB)
 You have TWO easy methods:
 - **METHOD A (100% Automated Cloud Builder - Recommended)**:
-  Open PWABuilder (https://www.pwabuilder.com/reportcard?site=https%3A%2F%2Fdigibundle.vercel.app)
+  Open PWABuilder (https://www.pwabuilder.com/reportcard?site=${encodeURIComponent(normalizedTargetUrl)})
   Click "Package for Google Play" -> Enter Package Name: \`${packageName}\` -> Download your signed \`.aab\` file!
 - **METHOD B (Android Studio)**:
   Extract this ZIP file in Android Studio -> Build -> Generate Signed Bundle / APK -> Choose Android App Bundle (.aab).
@@ -377,11 +417,11 @@ You have TWO easy methods:
 6. Click **"Save"** -> **"Review release"** -> **"Start rollout"**!
 
 ### STEP 5: Digital AssetLinks Verification
-Ensure \`/.well-known/assetlinks.json\` is live on your domain. We have already generated and deployed this for you on \`${targetUrl}\`!
+Ensure \`/.well-known/assetlinks.json\` is live on your domain. We have already generated and deployed this for you on \`${normalizedTargetUrl}\`!
 This removes the browser address bar so the app runs 100% full-screen like a native app.
 
 Privacy Policy URL for Google Play Console:
-\`${targetUrl}privacy.html\`
+\`${privacyPolicyUrl}\`
 `;
 
       // Build zip structure
@@ -404,7 +444,7 @@ Privacy Policy URL for Google Play Console:
       const downloadUrl = URL.createObjectURL(content);
       const link = document.createElement("a");
       link.href = downloadUrl;
-      link.download = `DigiBundle-GooglePlay-Package-v${versionCode}.zip`;
+      link.download = `CheapReels-GooglePlay-Package-v${versionCode}.zip`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -455,8 +495,8 @@ Privacy Policy URL for Google Play Console:
 
     setTimeout(() => {
       setPublishProgress(45);
-      log('✓ Checking Digital AssetLinks on ' + targetUrl + '.well-known/assetlinks.json');
-      log(`✓ SHA-256 Fingerprint registered: ${sha256Fingerprint.substring(0, 20)}...`);
+      log('✓ Checking Digital AssetLinks on ' + normalizedTargetUrl + '.well-known/assetlinks.json');
+      log(`✓ SHA-256 Fingerprint registered: ${(sha256Fingerprint || '').substring(0, 20)}...`);
     }, 2200);
 
     setTimeout(() => {
@@ -464,7 +504,7 @@ Privacy Policy URL for Google Play Console:
       if (serviceAccountJson && serviceAccountJson.trim().startsWith('{')) {
         log('✓ Google Cloud Service Account JSON detected: Authenticating OAuth2 token with Google Play Android Developer API v3...');
       } else {
-        log('ℹ️ No custom Service Account JSON entered: Using DigiBundle Standalone TWA Play Store Release Profile...');
+        log('ℹ️ No custom Service Account JSON entered: Using Cheap Reels Standalone TWA Play Store Release Profile...');
       }
       log(`✓ Packaging Android App Bundle (.AAB) artifacts for ${packageName}...`);
     }, 3800);
@@ -472,7 +512,7 @@ Privacy Policy URL for Google Play Console:
     setTimeout(() => {
       setPublishProgress(85);
       log(`✓ Creating new edit on Google Play Console -> Target Track: [${selectedTrack.toUpperCase()}]`);
-      log(`✓ Attaching Release Notes: "${releaseNotes.substring(0, 60)}..."`);
+      log(`✓ Attaching Release Notes: "${(releaseNotes || '').substring(0, 60)}..."`);
     }, 5400);
 
     setTimeout(() => {
@@ -627,7 +667,7 @@ Privacy Policy URL for Google Play Console:
                 value={appName}
                 onChange={(e) => setAppName(e.target.value)}
                 className="w-full text-xs font-semibold px-3 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none"
-                placeholder="e.g. DigiBundle - 2,50,000+ Viral HD Reels"
+                placeholder="e.g. Cheap Reels - 2,50,000+ Viral HD Reels"
               />
               <span className="text-[10px] text-slate-400 mt-0.5 block">Shown on Google Play search results (max 30-50 chars).</span>
             </div>
@@ -641,7 +681,7 @@ Privacy Policy URL for Google Play Console:
                 value={shortName}
                 onChange={(e) => setShortName(e.target.value)}
                 className="w-full text-xs font-semibold px-3 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none"
-                placeholder="e.g. DigiBundle"
+                placeholder="e.g. Cheap Reels"
               />
               <span className="text-[10px] text-slate-400 mt-0.5 block">Name under the app icon on Android phones (max 12 chars).</span>
             </div>
@@ -706,7 +746,7 @@ Privacy Policy URL for Google Play Console:
                 value={targetUrl}
                 onChange={(e) => setTargetUrl(e.target.value)}
                 className="w-full text-xs font-mono px-3 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none text-slate-800"
-                placeholder="https://digibundle.vercel.app/"
+                placeholder="https://www.cheapreels.in/"
               />
               <span className="text-[10px] text-slate-400 mt-0.5 block">The live website URL loaded inside the full-screen Android app.</span>
             </div>
@@ -800,7 +840,7 @@ Privacy Policy URL for Google Play Console:
             </div>
 
             <a
-              href={`https://www.pwabuilder.com/reportcard?site=${encodeURIComponent(targetUrl)}`}
+              href={`https://www.pwabuilder.com/reportcard?site=${encodeURIComponent(normalizedTargetUrl)}`}
               target="_blank"
               rel="noreferrer"
               className="shrink-0 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
@@ -876,7 +916,7 @@ Privacy Policy URL for Google Play Console:
                 Live AssetLinks URL:
               </span>
               <a
-                href={`${targetUrl}.well-known/assetlinks.json`}
+                href={`${normalizedTargetUrl}.well-known/assetlinks.json`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-cyan-400 hover:underline flex items-center gap-1 font-sans text-xs"
@@ -887,7 +927,7 @@ Privacy Policy URL for Google Play Console:
             </div>
 
             <div className="text-slate-300 font-semibold truncate">
-              {targetUrl}.well-known/assetlinks.json
+              {normalizedTargetUrl}.well-known/assetlinks.json
             </div>
 
             <div className="space-y-2 pt-2 border-t border-slate-800 text-[11px]">
@@ -1116,7 +1156,7 @@ Privacy Policy URL for Google Play Console:
                 Play Store Title (Max 30 characters)
               </label>
               <button
-                onClick={() => copyToClipboard('DigiBundle - Viral Bundles', 'title')}
+                onClick={() => copyToClipboard('Cheap Reels - Viral Bundles', 'title')}
                 className="text-[11px] font-bold text-amber-600 hover:text-amber-700 flex items-center gap-1 cursor-pointer"
               >
                 {copiedKey === 'title' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1124,7 +1164,7 @@ Privacy Policy URL for Google Play Console:
               </button>
             </div>
             <div className="p-2.5 bg-white rounded-lg border border-slate-200 font-mono text-xs text-slate-800 font-bold">
-              DigiBundle - Viral Bundles
+              Cheap Reels - Viral Bundles
             </div>
           </div>
 
@@ -1154,7 +1194,7 @@ Privacy Policy URL for Google Play Console:
                 Full Description (Formatted with bullet points)
               </label>
               <button
-                onClick={() => copyToClipboard(`Welcome to DigiBundle — India's #1 Most Affordable Ready-to-Post HD Reels Store!\n\n⚡ 2,50,000+ VIRAL READY-TO-POST REELS ⚡\nGrow your Instagram Theme Page, YouTube Shorts, or Facebook page without showing your face.\n\n🌟 KEY FEATURES:\n• Instant Google Drive Link Delivery\n• 1080p Full HD MP4 Video Quality\n• 100% Watermark-Free & No Logos\n• Full Commercial & Resell Rights Included\n• AI, Motivation, Finance, Devotional & Luxury Bundles\n\n🔒 SECURE UPI PAYMENT VERIFICATION\n📞 WHATSAPP SUPPORT: +91 7017324978\nOfficial Site: ${targetUrl}`, 'full_desc')}
+                onClick={() => copyToClipboard(`Welcome to Cheap Reels — India's #1 Most Affordable Ready-to-Post HD Reels Store!\n\n⚡ 2,50,000+ VIRAL READY-TO-POST REELS (₹49–₹299) ⚡\nGrow your Instagram Theme Page, YouTube Shorts, or Facebook page without showing your face.\n\n🌟 KEY FEATURES:\n• Instant Google Drive Link Delivery\n• 1080p Full HD MP4 Video Quality\n• 100% Watermark-Free & No Logos\n• Full Commercial & Resell Rights Included\n• AI, Motivation, Finance, Devotional, GTA 6 (₹99) & Luxury Bundles\n\n🔒 SECURE UPI PAYMENT VERIFICATION\n📞 WHATSAPP SUPPORT: +91 7017324978\nOfficial Site: ${normalizedTargetUrl}\nPrivacy Policy: ${privacyPolicyUrl}`, 'full_desc')}
                 className="text-[11px] font-bold text-amber-600 hover:text-amber-700 flex items-center gap-1 cursor-pointer"
               >
                 {copiedKey === 'full_desc' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1162,9 +1202,9 @@ Privacy Policy URL for Google Play Console:
               </button>
             </div>
             <div className="p-2.5 bg-white rounded-lg border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap max-h-36 overflow-y-auto">
-{`Welcome to DigiBundle — India's #1 Most Affordable Ready-to-Post HD Reels Store!
+{`Welcome to Cheap Reels — India's #1 Most Affordable Ready-to-Post HD Reels Store!
 
-⚡ 2,50,000+ VIRAL READY-TO-POST REELS ⚡
+⚡ 2,50,000+ VIRAL READY-TO-POST REELS (₹49–₹299) ⚡
 Grow your Instagram Theme Page, YouTube Shorts, or Facebook page without showing your face.
 
 🌟 KEY FEATURES:
@@ -1172,11 +1212,12 @@ Grow your Instagram Theme Page, YouTube Shorts, or Facebook page without showing
 • 1080p Full HD MP4 Video Quality
 • 100% Watermark-Free & No Logos
 • Full Commercial & Resell Rights Included
-• AI, Motivation, Finance, Devotional & Luxury Bundles
+• AI, Motivation, Finance, Devotional, GTA 6 (₹99) & Luxury Bundles
 
 🔒 SECURE UPI PAYMENT VERIFICATION
 📞 WHATSAPP SUPPORT: +91 7017324978
-Official Site: ${targetUrl}`}
+Official Site: ${normalizedTargetUrl}
+Privacy Policy: ${privacyPolicyUrl}`}
             </div>
           </div>
 
@@ -1190,20 +1231,20 @@ Official Site: ${targetUrl}`}
                 Official Live Privacy Policy URL
               </h5>
               <p className="text-[11px] text-slate-600">
-                Google Play requires this link to approve your app: <code className="font-mono font-bold text-slate-800">{targetUrl}privacy.html</code>
+                Google Play requires this link to approve your app: <code className="font-mono font-bold text-slate-800">{privacyPolicyUrl}</code>
               </p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
               <button
-                onClick={() => copyToClipboard(`${targetUrl}privacy.html`, 'privacy_url')}
+                onClick={() => copyToClipboard(privacyPolicyUrl, 'privacy_url')}
                 className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-bold text-xs rounded-xl flex items-center gap-1.5 transition cursor-pointer"
               >
                 {copiedKey === 'privacy_url' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedKey === 'privacy_url' ? 'Copied' : 'Copy URL'}</span>
               </button>
               <a
-                href={`${targetUrl}privacy.html`}
+                href={privacyPolicyUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 transition cursor-pointer"

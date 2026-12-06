@@ -252,7 +252,7 @@ class RealtimeSyncManager {
       const isFromOtherDevice = !cloudData.lastModifiedByDevice || cloudData.lastModifiedByDevice !== this.deviceId;
       const isNewer = remoteUpdatedAt > (this.lastProcessedCloudUpdatedAt || 0);
 
-      if (isNewer && (isFromOtherDevice || triggerSource === 'window_focus' || triggerSource === 'force_sync' || triggerSource === 'app_mount' || triggerSource === 'network_reconnect')) {
+      if ((isNewer && (isFromOtherDevice || triggerSource === 'window_focus' || triggerSource === 'app_mount' || triggerSource === 'network_reconnect')) || triggerSource === 'force_sync') {
         this.lastProcessedCloudUpdatedAt = remoteUpdatedAt;
 
         // Direct One-Way Apply
@@ -280,7 +280,7 @@ class RealtimeSyncManager {
   /**
    * Push changes from this device to both local broadcast channel and Cloud
    */
-  async pushUpdate({ config, bundles, orders, visitorStats, activityLogs, action, updateType }) {
+  async pushUpdate({ config, bundles, orders, visitorStats, activityLogs, action, isAdmin, updateType }) {
     const timestamp = Date.now();
     this.lastLocalPushTimestamp = timestamp;
     this.lastProcessedCloudUpdatedAt = timestamp;
@@ -319,6 +319,7 @@ class RealtimeSyncManager {
         visitorStats,
         activityLogs,
         action,
+        ...(isAdmin !== undefined ? { isAdmin } : {}),
         ...(updateType ? { updateType } : {}),
         lastModifiedByDevice: this.deviceId,
         lastModifiedDeviceLabel: this.deviceInfo.label,

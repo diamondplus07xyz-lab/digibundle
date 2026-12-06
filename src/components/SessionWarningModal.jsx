@@ -2,10 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Clock, RefreshCw, LogOut, ShieldAlert } from 'lucide-react';
 
 export default function SessionWarningModal({ isOpen, remainingSeconds, onExtend, onLogout }) {
-  const [seconds, setSeconds] = useState(remainingSeconds || 60);
+  const [seconds, setSeconds] = useState(() => Math.max(0, Number(remainingSeconds ?? 60)));
 
   useEffect(() => {
-    setSeconds(remainingSeconds || 60);
+    setSeconds(Math.max(0, Number(remainingSeconds ?? 60)));
   }, [remainingSeconds]);
 
   if (!isOpen) return null;
@@ -46,7 +46,7 @@ export default function SessionWarningModal({ isOpen, remainingSeconds, onExtend
         <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-1">
           <button
             type="button"
-            onClick={onExtend}
+            onClick={() => onExtend?.()}
             className="w-full flex-1 py-3 px-4 bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-xs rounded-xl hover:brightness-105 active:scale-95 transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" />
@@ -55,7 +55,7 @@ export default function SessionWarningModal({ isOpen, remainingSeconds, onExtend
 
           <button
             type="button"
-            onClick={onLogout}
+            onClick={() => onLogout?.()}
             className="w-full sm:w-auto py-3 px-4 bg-slate-800/80 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-500/30 font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <LogOut className="w-4 h-4" />

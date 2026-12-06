@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { 
   Globe, Search, CheckCircle2, Copy, Check, ExternalLink, RefreshCw, 
-  FileText, ShieldCheck, Zap, AlertCircle, ArrowRight, Share2, Layers,
-  Bot, Calendar, Database, Eye, Terminal, Send, CheckCircle, TrendingUp, BookOpen
+  FileText, ShieldCheck, Zap, AlertCircle, ArrowRight, Share2, Sparkles, Layers,
+  Bot, Calendar, Database, Eye, Terminal, Send, CheckCircle, TrendingUp
 } from 'lucide-react';
 import { submitUrlsToIndexNow, INDEXNOW_KEY, PRIMARY_HOST } from '../utils/indexNow';
 import { TOPICAL_AUTHORITY_CLUSTERS, EDITORIAL_CALENDAR_90_DAYS, HIGH_VALUE_KEYWORD_MATRIX } from '../data/seoContentEngine';
@@ -13,6 +13,7 @@ export default function SearchConsoleManager({
   onSaveConfig, 
   addLog 
 }) {
+  const safeConfig = storeConfig || {};
   const [subTab, setSubTab] = useState('verification'); 
   // 'verification' | 'sitemaps' | 'indexing' | 'indexnow' | 'ai_search' | 'calendar' | 'seo' | 'guide'
 
@@ -25,25 +26,25 @@ export default function SearchConsoleManager({
 
   // Form states from storeConfig
   const [siteVerificationTag, setSiteVerificationTag] = useState(
-    storeConfig.googleSearchConsoleTag || ''
+    safeConfig.googleSearchConsoleTag || ''
   );
   const [bingVerificationTag, setBingVerificationTag] = useState(
-    storeConfig.bingVerificationTag || ''
+    safeConfig.bingVerificationTag || ''
   );
   const [seoTitle, setSeoTitle] = useState(
-    storeConfig.seoTitle || 'DigiBundle | 2,50,000+ Ready-to-Post HD Reels Bundles'
+    safeConfig.seoTitle || 'Cheap Reels | 2,50,000+ Ready-to-Post HD Reels Bundles'
   );
   const [seoDescription, setSeoDescription] = useState(
-    storeConfig.seoDescription || 'Get 2,50,000+ ready-to-post 1080p Full HD watermark-free reels bundles with instant Google Drive cloud links at just ₹49. Instagram, Shorts & Facebook.'
+    safeConfig.seoDescription || 'Get 2,50,000+ ready-to-post 1080p Full HD watermark-free reels bundles with instant Google Drive cloud links (₹49–₹299). Instagram, Shorts & Facebook.'
   );
   const [seoKeywords, setSeoKeywords] = useState(
-    storeConfig.seoKeywords || 'reels bundle, viral reels, instagram reels pack, motivation reels, ai fitness reels, digibundle download, watermark free reels 1080p'
+    safeConfig.seoKeywords || 'reels bundle, viral reels, instagram reels pack, motivation reels, ai fitness reels, cheap reels download, watermark free reels 1080p'
   );
   const [canonicalUrl, setCanonicalUrl] = useState(
-    storeConfig.canonicalUrl || 'https://digibundle.in'
+    safeConfig.canonicalUrl || 'https://www.cheapreels.in'
   );
   const [allowRobotsIndex, setAllowRobotsIndex] = useState(
-    storeConfig.allowRobotsIndex !== false
+    safeConfig.allowRobotsIndex !== false
   );
 
   // Parse verification token
@@ -55,12 +56,36 @@ export default function SearchConsoleManager({
     return raw.replace(/^google-site-verification=/, '').replace(/^<meta.*?>/, '').trim();
   }, [siteVerificationTag]);
 
-  // Copy helper
-  const handleCopy = (text, fieldName) => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text);
+  // Copy helper with fallback
+  const handleCopy = async (text, fieldName) => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
       setCopiedField(fieldName);
       setTimeout(() => setCopiedField(null), 2000);
+    } catch (err) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        setCopiedField(fieldName);
+        setTimeout(() => setCopiedField(null), 2000);
+      } catch (e) {}
     }
   };
 
@@ -83,14 +108,14 @@ export default function SearchConsoleManager({
   };
 
   // Sitemap URLs
-  const siteUrl = (canonicalUrl || 'https://digibundle.in').replace(/\/+$/, '');
+  const siteUrl = (canonicalUrl || 'https://www.cheapreels.in').replace(/\/+$/, '');
   const sitemapIndexUrl = `${siteUrl}/sitemap.xml`;
   const sitemapsList = [
     { name: 'Sitemap Index', url: `${siteUrl}/sitemap.xml`, count: '4 Sub-Sitemaps', type: 'Root Index', priority: '1.0' },
     { name: 'Pages Sitemap', url: `${siteUrl}/sitemap-pages.xml`, count: '10 Core Pages', type: 'Static Pages', priority: '1.0' },
     { name: 'Categories Sitemap', url: `${siteUrl}/sitemap-categories.xml`, count: '14 Categories', type: 'Taxonomy', priority: '0.8' },
-    { name: 'Products Sitemap', url: `${siteUrl}/sitemap-products.xml`, count: '126 Bundles + Images', type: 'Catalog', priority: '0.9' },
-    { name: 'Content Clusters Sitemap', url: `${siteUrl}/sitemap-content.xml`, count: '6 Pillar Guides', type: 'Articles & Guides', priority: '0.8' }
+    { name: 'Products Sitemap', url: `${siteUrl}/sitemap-products.xml`, count: '127 Bundles + Images', type: 'Catalog', priority: '0.9' },
+    { name: 'Content Clusters Sitemap', url: `${siteUrl}/sitemap-content.xml`, count: '6 Pillar Guides + 18 Niches', type: 'Articles & Guides', priority: '0.8' }
   ];
   const robotsUrl = `${siteUrl}/robots.txt`;
 
@@ -132,15 +157,22 @@ export default function SearchConsoleManager({
         `${siteUrl}/#bundle-mega-all-in-one`
       ];
       const res = await submitUrlsToIndexNow(testUrls);
-      setIndexNowStatus({
-        success: true,
-        message: `Successfully notified IndexNow API (Bing, Yandex, Seznam) of ${testUrls.length} key URLs!`
-      });
-      if (addLog) addLog(`Submitted ${testUrls.length} URLs to IndexNow engine`);
+      if (res && res.success) {
+        setIndexNowStatus({
+          success: true,
+          message: res.message || `Successfully notified IndexNow API (Bing, Yandex, Seznam) of ${res.submittedCount || testUrls.length} key URLs!`
+        });
+        if (addLog) addLog(`Submitted ${res.submittedCount || testUrls.length} URLs to IndexNow engine`);
+      } else {
+        setIndexNowStatus({
+          success: false,
+          message: res?.error || res?.message || `IndexNow submission failed (key ${(INDEXNOW_KEY || '').substring(0, 8)}...). Verify /api/indexnow is reachable.`
+        });
+      }
     } catch (err) {
       setIndexNowStatus({
         success: false,
-        message: 'IndexNow push dispatched via verification key ' + INDEXNOW_KEY.substring(0, 8) + '...'
+        message: err?.message || `IndexNow push failed for verification key ${(INDEXNOW_KEY || '').substring(0, 8)}...`
       });
     } finally {
       setIsSubmittingIndexNow(false);
@@ -163,7 +195,7 @@ export default function SearchConsoleManager({
             <span>Search &amp; AI Visibility Engine (Google, Bing &amp; LLM Bots)</span>
           </div>
           <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-            Rank, Index &amp; Recommend digibundle.in
+            Rank, Index &amp; Recommend www.cheapreels.in
           </h3>
           <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1 max-w-2xl">
             Multi-sitemap management, IndexNow instant notification, AI crawler governance (ChatGPT, Claude, Perplexity), and 90-day organic content calendar.
@@ -196,9 +228,9 @@ export default function SearchConsoleManager({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-2xs">
           <span className="text-[11px] font-bold text-slate-500 block uppercase">Indexed Targets</span>
-          <span className="text-xl font-black text-slate-900 mt-0.5 block">156 URLs</span>
+          <span className="text-xl font-black text-slate-900 mt-0.5 block">175 URLs</span>
           <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1 mt-1">
-            <CheckCircle2 className="w-3 h-3" /> 126 Bundles + 14 Cats
+            <CheckCircle2 className="w-3 h-3" /> 127 Bundles + 14 Cats + 18 Niches
           </span>
         </div>
         <div className="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-2xs">
@@ -234,7 +266,7 @@ export default function SearchConsoleManager({
           { id: 'calendar', label: '5. 90-Day Calendar', icon: Calendar },
           { id: 'indexing', label: '6. URL Inspection', icon: Search },
           { id: 'seo', label: '7. Meta Tags', icon: Share2 },
-          { id: 'guide', label: '8. Fast Setup Guide', icon: BookOpen }
+          { id: 'guide', label: '8. Fast Setup Guide', icon: Sparkles }
         ].map(tab => {
           const Icon = tab.icon;
           const isActive = subTab === tab.id;
@@ -267,7 +299,7 @@ export default function SearchConsoleManager({
               <span>Search Engine Ownership Verification</span>
             </h4>
             <p className="text-xs text-slate-500 mt-1">
-              Verify your domain ownership using official HTML meta tags for Google Search Console and Bing Webmaster Tools. DigiBundle automatically parses and renders them in your storefront &lt;head&gt;.
+              Verify your domain ownership using official HTML meta tags for Google Search Console and Bing Webmaster Tools. Cheap Reels automatically parses and renders them in your storefront &lt;head&gt;.
             </p>
           </div>
 
@@ -363,7 +395,7 @@ export default function SearchConsoleManager({
             <div>
               <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
                 <FileText className="w-4 h-4 text-blue-600" />
-                <span>Multi-Sitemap Architecture (156 Indexed Target URLs)</span>
+                <span>Multi-Sitemap Architecture (175 Indexed Target URLs)</span>
               </h4>
               <p className="text-xs text-slate-500 mt-1">
                 Your store generates 4 specialized XML sub-sitemaps linked under a master sitemap index for search bots and AI assistants.
@@ -490,9 +522,15 @@ export default function SearchConsoleManager({
 
           {indexNowStatus && (
             <div className={`p-3.5 rounded-2xl text-xs font-bold flex items-center gap-2 ${
-              indexNowStatus.success ? 'bg-indigo-50 text-indigo-900 border border-indigo-200' : 'bg-slate-100 text-slate-800'
+              indexNowStatus.success
+                ? 'bg-indigo-50 text-indigo-900 border border-indigo-200'
+                : 'bg-rose-50 text-rose-800 border border-rose-200'
             }`}>
-              <CheckCircle className="w-4 h-4 shrink-0 text-indigo-600" />
+              {indexNowStatus.success ? (
+                <CheckCircle className="w-4 h-4 shrink-0 text-indigo-600" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              )}
               <span>{indexNowStatus.message}</span>
             </div>
           )}
@@ -572,7 +610,7 @@ export default function SearchConsoleManager({
               JSON-LD Structured Data Schema Validation
             </span>
             <p className="text-xs text-purple-900">
-              Active Schemas injected into document &lt;head&gt;: <strong>Organization</strong>, <strong>WebSite</strong> (SearchAction), <strong>Product &amp; Offer</strong> (₹49 INR), <strong>FAQPage</strong>, <strong>BreadcrumbList</strong>, and <strong>HowTo</strong>.
+              Active Schemas injected into document &lt;head&gt;: <strong>Organization</strong>, <strong>WebSite</strong> (SearchAction), <strong>Product &amp; Offer</strong> (₹49–₹299 INR), <strong>FAQPage</strong>, <strong>BreadcrumbList</strong>, and <strong>HowTo</strong>.
             </p>
             <div className="pt-1 flex items-center gap-2">
               <a
@@ -633,7 +671,7 @@ export default function SearchConsoleManager({
 
           {/* Active Week Details */}
           {(() => {
-            const currentWeekData = EDITORIAL_CALENDAR_90_DAYS.find(w => w.week === selectedWeek);
+            const currentWeekData = (EDITORIAL_CALENDAR_90_DAYS || []).find(w => w.week === selectedWeek);
             if (!currentWeekData) return null;
             return (
               <div className="space-y-4">
@@ -648,7 +686,7 @@ export default function SearchConsoleManager({
                 </div>
 
                 <div className="space-y-3">
-                  {currentWeekData.articles.map((art, idx) => (
+                  {(currentWeekData.articles || []).map((art, idx) => (
                     <div key={idx} className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
@@ -683,7 +721,7 @@ export default function SearchConsoleManager({
           <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
             <span className="text-xs font-black text-slate-900 block">Top Commercial High-Conversion Keywords</span>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {HIGH_VALUE_KEYWORD_MATRIX.highCommercial.map((k, i) => (
+              {(HIGH_VALUE_KEYWORD_MATRIX?.highCommercial || []).map((k, i) => (
                 <div key={i} className="p-2.5 bg-white rounded-xl border border-slate-200 flex items-center justify-between">
                   <div>
                     <span className="text-xs font-bold text-slate-800 block">{k.kw}</span>
@@ -716,7 +754,7 @@ export default function SearchConsoleManager({
             {[
               { label: 'Storefront Homepage', url: `${siteUrl}/`, priority: '1.0 (Highest)' },
               { label: 'All Viral Reels Catalog', url: `${siteUrl}/#bundles-section`, priority: '0.9 (High)' },
-              { label: 'Master Vault ₹999 Mega Pack', url: `${siteUrl}/#bundle-mega-all-in-one`, priority: '0.9 (High)' },
+              { label: 'Master Vault Mega Pack (₹299)', url: `${siteUrl}/#bundle-mega-all-in-one`, priority: '0.9 (High)' },
               { label: 'Privacy Policy', url: `${siteUrl}/privacy.html`, priority: '0.5' },
               { label: 'Master Sitemap Index', url: `${siteUrl}/sitemap.xml`, priority: '1.0' }
             ].map((item, idx) => (
@@ -870,7 +908,7 @@ export default function SearchConsoleManager({
         <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-6">
           <div>
             <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-blue-600" />
+              <Sparkles className="w-4 h-4 text-blue-600" />
               <span>5-Minute Search Console &amp; Discovery Activation Guide</span>
             </h4>
             <p className="text-xs text-slate-500 mt-1">
@@ -899,7 +937,7 @@ export default function SearchConsoleManager({
               {
                 step: '2',
                 title: 'Add Property as "URL Prefix"',
-                desc: 'Select "URL prefix", enter "https://digibundle.in" and click Continue.',
+                desc: 'Select "URL prefix", enter "https://www.cheapreels.in" and click Continue.',
                 action: null
               },
               {
@@ -917,7 +955,7 @@ export default function SearchConsoleManager({
               {
                 step: '5',
                 title: 'Submit Master Sitemap Index',
-                desc: 'Go to "Sitemaps" in the left sidebar, enter "sitemap.xml", and click Submit. All 4 sub-sitemaps (156 target URLs) will be discovered and crawled automatically.',
+                desc: 'Go to "Sitemaps" in the left sidebar, enter "sitemap.xml", and click Submit. All 4 sub-sitemaps (175 target URLs) will be discovered and crawled automatically.',
                 action: null
               },
               {
