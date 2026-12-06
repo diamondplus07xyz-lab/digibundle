@@ -7,8 +7,16 @@ import {
   Clock, Hash, FileCheck, HelpCircle, MessageCircle, BarChart3, Users,
   TrendingUp, Tag, Layers, Share2, Copy, Flame, Mail, ShoppingBag, Wrench, BellRing,
   Play, Pause, Zap, CheckCircle as CheckCircleIcon, XCircle, Power, LogOut, Bot, Brain,
-  Server, Database, ShieldCheck, ChevronDown, UserCheck, Send
+  Server, Database, ShieldCheck, ChevronDown, UserCheck, Send, Fingerprint
 } from 'lucide-react';
+import {
+  isBiometricSupported,
+  isPlatformAuthenticatorAvailable,
+  getRegisteredBiometricInfo,
+  clearRegisteredBiometric,
+  registerAdminBiometric,
+  authenticateWithBiometric
+} from '../utils/biometricAuth';
 import { sendTelegramTestAlert } from '../utils/telegramAlerts';
 import { parseVideoUrl } from '../utils/videoHelper';
 import { pushCloudStoreData } from '../utils/cloudSync';
@@ -64,6 +72,10 @@ export default function AdminModal({
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authError, setAuthError] = useState('');
   const [lockoutRemaining, setLockoutRemaining] = useState(0);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricInfo, setBiometricInfo] = useState(() => getRegisteredBiometricInfo());
+  const [biometricBusy, setBiometricBusy] = useState(false);
+  const [enableBiometricOnLogin, setEnableBiometricOnLogin] = useState(true);
   
   // Side Menu Active Tab: 'bundles' | 'announcement' | 'offer' | 'maintenance' | 'orders' | 'analytics' | 'visitors' | 'branding' | 'gateways' | 'logs' | 'sessions'
   const [activeTab, setActiveTab] = useState('bundles');
@@ -413,6 +425,106 @@ export default function AdminModal({
     showNotification('Session extended successfully.');
   };
 
+  const completeAdminLogin = (verifiedToken, authMethodLabel = 'SHA-256 Verified') => {
+    clearFailedAttempts();
+    try {
+      sessionStorage.setItem('cheap_reels_admin_auth_token', verifiedToken);
+      sessionStorage.setItem('cheap_reels_admin_token', verifiedToken);
+    } catch (e) {}
+    const newSession = createAdminSession({ adminId: 'admin_master' });
+    setCurrentSessionIdState(newSession.id);
+    setLastActivityTimestamp(Date.now());
+    setIsAuthenticated(true);
+    setAuthError('');
+    setPasscode('');
+
+    // Immediately sync live orders, visitorStats, and activityLogs from /api/sync
+    realtimeSync.forceSync().catch(() => {});
+
+    addLog('AUTH', 'Admin Login', `Administrator authenticated successfully (${authMethodLabel}). Session: ${newSession.id.slice(0, 16)}...`, {
+      targetEntity: 'AdminSession',
+      targetId: newSession.id,
+      metadata: {
+        sessionId: newSession.id,
+        device: newSession.deviceType,
+        browser: newSession.browser,
+        os: newSession.os,
+        authMethod: authMethodLabel
+      }
+    });
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    isPlatformAuthenticatorAvailable().then((available) => {
+      if (mounted) {
+        setBiometricAvailable(available);
+        setBiometricInfo(getRegisteredBiometricInfo());
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleBiometricLogin = async () => {
+    const lockStatus = checkLockoutStatus();
+    if (lockStatus.isLocked) {
+      const mins = Math.floor(lockStatus.remainingSeconds / 60);
+      const secs = lockStatus.remainingSeconds % 60;
+      setAuthError(`Security Lockout Active: Too many failed attempts. Try again in ${mins}m ${secs}s.`);
+      return;
+    }
+
+    setBiometricBusy(true);
+    setAuthError('');
+    try {
+      const expectedHash = config?.adminPasscode || storeConfig?.adminPasscode || DEFAULT_ADMIN_HASH;
+      const result = await authenticateWithBiometric(expectedHash);
+      if (result.success && result.token) {
+        completeAdminLogin(result.token, 'Fingerprint / Screen Lock Verified');
+      } else {
+        setBiometricInfo(getRegisteredBiometricInfo());
+        setAuthError(result.error || 'Fingerprint / screen lock verification failed.');
+      }
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleEnableBiometricInSettings = async () => {
+    setBiometricBusy(true);
+    try {
+      let currentToken = '';
+      try {
+        currentToken =
+          sessionStorage.getItem('cheap_reels_admin_token') ||
+          sessionStorage.getItem('cheap_reels_admin_auth_token') ||
+          '';
+      } catch (e) {}
+      if (!currentToken) {
+        currentToken = config?.adminPasscode || storeConfig?.adminPasscode || DEFAULT_ADMIN_HASH;
+      }
+      const res = await registerAdminBiometric(currentToken);
+      if (res.success) {
+        setBiometricInfo(getRegisteredBiometricInfo());
+        addLog('SECURITY', 'Biometric Enabled', `Fingerprint / Screen Lock (${res.deviceLabel}) enabled for Admin login.`);
+        showNotification(`Fingerprint / Screen Lock enabled on ${res.deviceLabel}!`);
+      } else {
+        showNotification(res.error || 'Could not enable Fingerprint / Screen Lock.');
+      }
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
+
+  const handleDisableBiometricInSettings = () => {
+    clearRegisteredBiometric();
+    setBiometricInfo(null);
+    addLog('SECURITY', 'Biometric Removed', 'Fingerprint / Screen Lock login was removed from this device.');
+    showNotification('Fingerprint / Screen Lock login removed from this device.');
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     if (!passcode) return;
@@ -428,35 +540,18 @@ export default function AdminModal({
 
     const isValid = await verifyAdminPasscode(passcode.trim(), config?.adminPasscode || storeConfig?.adminPasscode);
     if (isValid) {
-      clearFailedAttempts();
-
       // Create new authenticated session with automatic session rotation (Session Fixation Guard)
       const inputHash = await computeSHA256(passcode.trim());
       const verifiedToken = inputHash || DEFAULT_ADMIN_HASH;
-      try {
-        sessionStorage.setItem('cheap_reels_admin_auth_token', verifiedToken);
-        sessionStorage.setItem('cheap_reels_admin_token', verifiedToken);
-      } catch (e) {}
-      const newSession = createAdminSession({ adminId: 'admin_master' });
-      setCurrentSessionIdState(newSession.id);
-      setLastActivityTimestamp(Date.now());
-      setIsAuthenticated(true);
-      setAuthError('');
-      setPasscode('');
 
-      // Immediately sync live orders, visitorStats, and activityLogs from /api/sync
-      realtimeSync.forceSync().catch(() => {});
-
-      addLog('AUTH', 'Admin Login', `Administrator authenticated successfully (SHA-256 Verified). Session: ${newSession.id.slice(0, 16)}...`, {
-        targetEntity: 'AdminSession',
-        targetId: newSession.id,
-        metadata: {
-          sessionId: newSession.id,
-          device: newSession.deviceType,
-          browser: newSession.browser,
-          os: newSession.os
+      if (enableBiometricOnLogin && biometricAvailable && !biometricInfo) {
+        const bioRes = await registerAdminBiometric(verifiedToken);
+        if (bioRes.success) {
+          setBiometricInfo(getRegisteredBiometricInfo());
         }
-      });
+      }
+
+      completeAdminLogin(verifiedToken, 'SHA-256 Verified');
     } else {
       const result = recordFailedAttempt();
       if (result.isLocked) {
@@ -916,6 +1011,8 @@ export default function AdminModal({
       sessionStorage.setItem('cheap_reels_admin_auth_token', hashedPasscode);
       sessionStorage.setItem('cheap_reels_admin_token', hashedPasscode);
     } catch (err) {}
+    clearRegisteredBiometric();
+    setBiometricInfo(null);
     setNewPasscode('');
 
     // Automatically revoke all other active sessions across all devices for security
@@ -1265,6 +1362,27 @@ export default function AdminModal({
             </div>
           )}
 
+          {biometricInfo && (
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={handleBiometricLogin}
+                disabled={lockoutRemaining > 0 || biometricBusy}
+                className={`w-full py-3.5 px-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-105 active:scale-98 text-white font-black text-sm rounded-2xl shadow-md transition flex items-center justify-center gap-2.5 ${
+                  lockoutRemaining > 0 || biometricBusy ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                }`}
+              >
+                <Fingerprint className="w-5 h-5" />
+                <span>{biometricBusy ? 'Verifying Screen Lock...' : 'Unlock with Fingerprint / Screen Lock'}</span>
+              </button>
+              <div className="flex items-center gap-3 my-3.5">
+                <div className="flex-1 h-px bg-slate-200" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">or use passcode</span>
+                <div className="flex-1 h-px bg-slate-200" />
+              </div>
+            </div>
+          )}
+
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="relative">
               <input
@@ -1276,9 +1394,22 @@ export default function AdminModal({
                 className={`w-full px-4 py-3 border rounded-2xl text-slate-900 text-sm font-bold tracking-widest placeholder:tracking-normal placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-amber-500 transition ${
                   lockoutRemaining > 0 ? 'bg-slate-200 cursor-not-allowed opacity-60' : 'bg-slate-100 border-slate-200'
                 }`}
-                autoFocus={lockoutRemaining === 0}
+                autoFocus={lockoutRemaining === 0 && !biometricInfo}
               />
             </div>
+
+            {!biometricInfo && biometricAvailable && (
+              <label className="flex items-center justify-center gap-2 text-xs text-slate-600 font-semibold cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={enableBiometricOnLogin}
+                  onChange={(e) => setEnableBiometricOnLogin(e.target.checked)}
+                  className="w-4 h-4 rounded accent-emerald-600 cursor-pointer"
+                />
+                <Fingerprint className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Enable Fingerprint / Screen Lock for next login</span>
+              </label>
+            )}
 
             {authError && (
               <p className="text-xs text-rose-600 font-bold bg-rose-50 border border-rose-200 py-1.5 px-3 rounded-xl flex items-center justify-center gap-1.5">
@@ -4113,6 +4244,63 @@ export default function AdminModal({
                         Update Passcode
                       </button>
                     </form>
+                  </div>
+
+                  {/* 7. Fingerprint / Screen Lock Biometric Login (WebAuthn) */}
+                  <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                          <Fingerprint className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                            Fingerprint / Screen Lock Login
+                          </p>
+                          <p className="text-[11px] text-slate-600 font-medium">
+                            {!isBiometricSupported()
+                              ? 'Not supported in this browser (requires HTTPS & WebAuthn).'
+                              : biometricInfo
+                              ? `Enabled on ${biometricInfo.deviceLabel}`
+                              : biometricAvailable
+                              ? 'Use your phone fingerprint, face lock, or Windows Hello to unlock Admin.'
+                              : 'No platform fingerprint / screen lock authenticator detected on this device.'}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider self-start sm:self-center ${
+                          biometricInfo ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {biometricInfo ? 'Active' : 'Not Set'}
+                      </span>
+                    </div>
+
+                    {isBiometricSupported() && (
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={biometricBusy || !biometricAvailable}
+                          onClick={handleEnableBiometricInSettings}
+                          className={`px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 ${
+                            biometricBusy || !biometricAvailable ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                          }`}
+                        >
+                          <Fingerprint className="w-3.5 h-3.5" />
+                          <span>{biometricInfo ? 'Re-register Fingerprint' : 'Enable Fingerprint / Screen Lock'}</span>
+                        </button>
+                        {biometricInfo && (
+                          <button
+                            type="button"
+                            onClick={handleDisableBiometricInSettings}
+                            className="px-4 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs rounded-xl transition cursor-pointer"
+                          >
+                            Remove from This Device
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
