@@ -238,16 +238,6 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normId = id.replace(/\\/g, '/');
-          if (
-            normId.includes('/node_modules/react/') ||
-            normId.includes('/node_modules/react-dom/') ||
-            normId.includes('/node_modules/scheduler/')
-          ) {
-            return 'react-vendor';
-          }
-          if (normId.includes('/node_modules/lucide-react/')) {
-            return 'lucide-icons';
-          }
           if (normId.includes('/src/data/bundles')) {
             return 'bundles-data';
           }
