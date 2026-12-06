@@ -97,18 +97,19 @@ export async function fetchCloudStoreData() {
  */
 export async function pushCloudStoreData({ config, bundles, orders, visitorStats, activityLogs, adminSessions, action, isAdmin, updateType, lastModifiedByDevice, lastModifiedDeviceLabel }) {
   const adminToken = getAdminAuthToken();
-  const isAdminPush = Boolean(isAdmin || action === 'admin_action' || config || bundles || adminSessions);
+  const hasAdminToken = Boolean(adminToken);
+  const isAdminPush = Boolean(hasAdminToken && (isAdmin || action === 'admin_action' || config || bundles || adminSessions));
 
   const payload = {
     version: '2.0',
     updatedAt: Date.now(),
-    ...(config ? { config } : {}),
-    ...(bundles ? { bundles } : {}),
+    ...(hasAdminToken && config ? { config } : {}),
+    ...(hasAdminToken && bundles ? { bundles } : {}),
     ...(orders ? { orders } : {}),
     ...(visitorStats ? { visitorStats } : {}),
     ...(activityLogs ? { activityLogs } : {}),
-    ...(adminSessions ? { adminSessions } : {}),
-    action: action || (isAdminPush ? 'admin_action' : 'sync_update'),
+    ...(hasAdminToken && adminSessions ? { adminSessions } : {}),
+    action: (action === 'admin_action' && !hasAdminToken) ? 'sync_update' : (action || (isAdminPush ? 'admin_action' : 'sync_update')),
     ...(updateType ? { updateType } : {}),
     ...(lastModifiedByDevice ? { lastModifiedByDevice } : {}),
     ...(lastModifiedDeviceLabel ? { lastModifiedDeviceLabel } : {})
