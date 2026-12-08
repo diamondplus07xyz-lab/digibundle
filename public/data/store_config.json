@@ -1,8 +1,8 @@
 {
   "version": "2.0",
-  "updatedAt": 1796702290875,
-  "lastModifiedByDevice": "unknown",
-  "lastModifiedDeviceLabel": "Admin Terminal",
+  "updatedAt": 1796702292814,
+  "lastModifiedByDevice": "cr_mob_9wiicq_mwusx6a9",
+  "lastModifiedDeviceLabel": "📱 Mobile (Android · Google Chrome)",
   "config": {
     "storeName": "Cheap Reels",
     "themeBackground": "white",
@@ -4067,7 +4067,9 @@
       "status": "PENDING_VERIFICATION",
       "driveLinkUnlocked": false,
       "date": "2026-12-07T14:39:54.666Z",
-      "amount": 49
+      "amount": 49,
+      "verifiedAt": null,
+      "rejectedAt": null
     },
     {
       "id": "CR-685190",
@@ -4116,7 +4118,9 @@
       "status": "PENDING_VERIFICATION",
       "driveLinkUnlocked": false,
       "date": "2026-12-07T02:39:47.056Z",
-      "amount": 49
+      "amount": 49,
+      "verifiedAt": null,
+      "rejectedAt": null
     }
   ],
   "visitorStats": {
