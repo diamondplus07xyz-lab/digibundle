@@ -1,8 +1,8 @@
 {
   "version": "2.0",
-  "updatedAt": 1796702285720,
-  "lastModifiedByDevice": "cr_mob_9wiicq_mwusx6a9",
-  "lastModifiedDeviceLabel": "📱 Mobile (Android · Google Chrome)",
+  "updatedAt": 1796702290875,
+  "lastModifiedByDevice": "unknown",
+  "lastModifiedDeviceLabel": "Admin Terminal",
   "config": {
     "storeName": "Cheap Reels",
     "themeBackground": "white",
@@ -7077,12 +7077,15 @@
       "os": "Android",
       "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
       "ip": "Localhost / Direct",
-      "status": "active",
+      "status": "terminated",
       "createdAt": "2026-12-08T03:58:03.573Z",
       "createdEpoch": 1796702283573,
-      "lastActiveAt": 1796702283573,
-      "lastActiveEpoch": 1796702283573,
-      "expiresAtEpoch": 1796703183573
+      "lastActiveAt": 1796702286815,
+      "lastActiveEpoch": 1796702286815,
+      "expiresAtEpoch": 1796703186815,
+      "terminatedAt": "2026-12-08T03:58:09.742Z",
+      "terminatedEpoch": 1796702289742,
+      "terminatedReason": "Admin clicked Logout on Mobile Header"
     },
     {
       "id": "sess_1796554076342_b215ae01f7edb9ae",
